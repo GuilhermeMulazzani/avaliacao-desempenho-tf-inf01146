@@ -1,0 +1,18 @@
+# Arquivos temporarios e binarios compilados
+.Rhistory
+.RData
+code/benchmark
+
+# Auxiliares de compilacao LaTeX
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
