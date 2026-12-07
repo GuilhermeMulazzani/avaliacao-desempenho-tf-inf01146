@@ -50,8 +50,13 @@ etapa3/
 │   ├── caderno_laboratorio.Rmd        # Caderno de laboratório em Programação Literária
 │   └── caderno_laboratorio.html       # Versão renderizada auditável
 ├── graphics/                          # Figuras finais (PDF vetorial + PNG 600 DPI)
-├── report/                            # Artigo final no template ACM (sample-acmsmall.tex)
-└── slides/                            # Slides da apresentação final
+├── report/
+│   ├── relatorio_final.tex            # Artigo final no template ACM (acmsmall)
+│   ├── referencias.bib                # Referências bibliográficas verificadas (BibTeX)
+│   ├── acmart.cls                     # Classe oficial ACM Primary Article Template v2.14
+│   └── ACM-Reference-Format.bst       # Estilo bibliográfico oficial da ACM
+└── slides/
+    └── apresentacao_final.tex         # Slides completos da apresentação em LaTeX Beamer (16:9)
 ```
 
 ---
@@ -88,7 +93,19 @@ Execução das campanhas:
 Rscript -e "rmarkdown::render('notebook/caderno_laboratorio.Rmd')"
 ```
 
-### 5. Empacotar Entrega no Formato `.tgz` (Seção 6 de `Projeto.pdf`)
+### 5. Compilar o Relatório ACM e os Slides Beamer (LaTeX)
+No Overleaf, basta enviar a pasta `report/` (ou `slides/`) junto com a pasta `graphics/` e compilar com `pdfLaTeX`. Para compilar localmente no Ubuntu/Debian:
+```bash
+sudo apt install texlive-latex-recommended texlive-latex-extra texlive-fonts-extra texlive-lang-portuguese texlive-pictures
+
+# Relatório final (ACM acmsmall)
+cd report && pdflatex relatorio_final.tex && bibtex relatorio_final && pdflatex relatorio_final.tex && pdflatex relatorio_final.tex && cd ..
+
+# Slides da apresentação (Beamer 16:9)
+cd slides && pdflatex apresentacao_final.tex && pdflatex apresentacao_final.tex && cd ..
+```
+
+### 6. Empacotar Entrega no Formato `.tgz` (Seção 6 de `Projeto.pdf`)
 ```bash
 tar -czvf entrega_etapa3_guilhermeMulazzani.tgz etapa3/
 ```

@@ -1,0 +1,594 @@
+%% Apresentacao Final - INF01146 (Avaliacao de Desempenho de Sistemas Computacionais)
+%% Formato Widescreen 16:9 - Compilavel em Overleaf e TeXLive padrao
+\documentclass[aspectratio=169, 10pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+% Caminhos das figuras (funciona em etapa3/slides/ e tambem no Overleaf com pasta graphics/)
+\graphicspath{{../graphics/}{graphics/}}
+
+% --- TEMA VISUAL LIMPO (ALINHADO A PALETA OKABE-ITO DOS GRAFICOS) ---
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+
+\definecolor{SoABlue}{HTML}{005A8D}
+\definecolor{SoALight}{HTML}{EBF4FA}
+\definecolor{AoSOrange}{HTML}{D55E00}
+\definecolor{AoSLight}{HTML}{FDF2EA}
+\definecolor{InkDark}{HTML}{1F2933}
+\definecolor{InkMuted}{HTML}{52606D}
+\definecolor{CardBg}{HTML}{F5F7FA}
+\definecolor{RuleGray}{HTML}{D9E2EC}
+
+\setbeamercolor{normal text}{fg=InkDark, bg=white}
+\setbeamercolor{frametitle}{fg=SoABlue, bg=white}
+\setbeamercolor{title}{fg=SoABlue}
+\setbeamercolor{subtitle}{fg=InkMuted}
+\setbeamercolor{author}{fg=InkDark}
+\setbeamercolor{institute}{fg=InkMuted}
+\setbeamercolor{date}{fg=InkMuted}
+\setbeamercolor{structure}{fg=SoABlue}
+\setbeamercolor{block title}{fg=white, bg=SoABlue}
+\setbeamercolor{block body}{fg=InkDark, bg=SoALight}
+\setbeamercolor{block title alerted}{fg=white, bg=AoSOrange}
+\setbeamercolor{block body alerted}{fg=InkDark, bg=AoSLight}
+
+\setbeamerfont{frametitle}{size=\Large, series=\bfseries}
+\setbeamerfont{title}{size=\LARGE, series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+\setbeamerfont{block title}{size=\small, series=\bfseries}
+
+% Cabecalho de slide limpo com linha fina
+\setbeamertemplate{frametitle}{%
+  \vspace{0.35em}%
+  \insertframetitle%
+  \ifx\insertframesubtitle\@empty\else%
+    \\[0.1em]{\small\color{InkMuted}\mdseries\insertframesubtitle}%
+  \fi%
+  \vspace{0.25em}%
+  {\color{RuleGray}\hrule height 0.6pt}%
+  \vspace{-0.2em}%
+}
+
+% Rodape discreto com secao e numeracao
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.75\paperwidth, ht=2.4ex, dp=1ex, leftskip=1.4em]{}%
+      \tiny\color{InkMuted}INF01146: Avaliação de Desempenho \quad|\quad \insertsectionhead
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.25\paperwidth, ht=2.4ex, dp=1ex, rightskip=1.4em]{}%
+      \hfill\tiny\color{InkMuted}\insertframenumber\,/\,\inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+}
+
+% Cartao reutilizavel leve
+\newcommand{\card}[2]{%
+  \begin{beamercolorbox}[rounded=true, sep=6pt, wd=\linewidth]{block body}%
+    {\small\bfseries\color{SoABlue}#1}\\[2pt]%
+    {\footnotesize #2}%
+  \end{beamercolorbox}%
+}
+
+\newcommand{\alertcard}[2]{%
+  \begin{beamercolorbox}[rounded=true, sep=6pt, wd=\linewidth]{block body alerted}%
+    {\small\bfseries\color{AoSOrange}#1}\\[2pt]%
+    {\footnotesize #2}%
+  \end{beamercolorbox}%
+}
+
+% --- METADADOS DA APRESENTACAO ---
+\title[Localidade de Cache e Layout (AoS vs. SoA)]{Impacto da Localidade de Cache e do Layout de Memória (AoS vs. SoA) em Estruturas Espaciais 2D}
+\subtitle{Trabalho Final de INF01146: Avaliação de Desempenho de Sistemas Computacionais}
+\author{Guilherme Martins Mulazzani}
+\institute{Instituto de Informática, Universidade Federal do Rio Grande do Sul (UFRGS)\\Prof. Lucas Mello Schnorr}
+\date{Dezembro de 2026}
+
+\begin{document}
+
+% ==================== SLIDE 1: CAPA ====================
+\begin{frame}[plain]
+  \vspace{1.2cm}
+  {\footnotesize\bfseries\color{AoSOrange}UNIVERSIDADE FEDERAL DO RIO GRANDE DO SUL \quad|\quad INF01146}
+  \vspace{0.35cm}
+
+  {\LARGE\bfseries\color{SoABlue}Impacto da Localidade de Cache e do Layout de Memória (AoS vs. SoA) em Estruturas Espaciais 2D}
+  \vspace{0.3cm}
+
+  {\normalsize\color{InkMuted}Avaliação experimental em C++17 com \textit{Spatial Hash}, \textit{BVH} e \textit{QuadTree} para motores de jogos}
+
+  \vspace{0.6cm}
+  {\color{SoABlue}\rule{0.25\linewidth}{2pt}}
+  \vspace{0.5cm}
+
+  {\normalsize\bfseries Guilherme Martins Mulazzani}\\
+  {\small\color{InkMuted}Orientação da disciplina: Prof. Lucas Mello Schnorr (Instituto de Informática, UFRGS)}\\
+  {\small\color{InkMuted}Etapa 3 (Entrega Final) \quad|\quad Dezembro de 2026}
+\end{frame}
+
+% ==================== SLIDE 2: ROTEIRO ====================
+\begin{frame}{Roteiro da Apresentação}{A trajetória completa do projeto, da proposta inicial aos resultados finais}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \card{1. Etapa 1: Problema e Proposta}{
+        Orçamento de 60~FPS, \textit{Memory Wall}, contraste AoS vs. SoA na linha de cache e hipóteses de pesquisa.
+      }
+      \vspace{0.45em}
+      \alertcard{2. Etapa 2: Validação Parcial e Feedback}{
+        Primeiras medições \textit{bare-metal} e os cinco problemas encontrados na revisão em aula e na auditoria do código.
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \card{3. Etapa 3: Refatoração, Controle e DoE}{
+        Fatorial completo cruzado, validação contra \textit{Brute-Force}, P-core fixo, \texttt{perf --control} e caderno literário (4-Plots).
+      }
+      \vspace{0.45em}
+      \card{4. Resultados, Limitações e Recomendações}{
+        Escalabilidade, contadores de hardware, ANOVA, inversão de ranking em cenas agrupadas, limitações e uso de IA.
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================== SECAO 1: ETAPA 1 ====================
+\section{Etapa 1: Motivação e Proposta}
+
+\begin{frame}{Etapa 1: O Problema em Motores de Jogos 2D}{Por que olhar além da complexidade assintótica}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item \textbf{Orçamento rígido de tempo real:} manter 60~FPS exige concluir física, lógica e renderização em \textbf{16,67~ms} por quadro.
+        \item \textbf{Consultas de vizinhança:} com dezenas de milhares de entidades, testar todos os pares ($O(N^2)$) estoura o quadro; entram \textit{QuadTree}, \textit{BVH} e \textit{Spatial Hash}.
+        \item \textbf{O gargalo real (\textit{Memory Wall}):} buscar dados na RAM custa centenas de ciclos; o jeito como os campos ficam na memória pesa tanto quanto o algoritmo.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \card{Decisões Metodológicas da Proposta}{
+        \textbf{Técnica escolhida:} Medição direta em hardware real (efeitos de cache L1/L2, \textit{prefetcher} e SIMD são difíceis de modelar analiticamente).\\[5pt]
+        \textbf{Pergunta central:} Quanto do desempenho vem da estrutura espacial e quanto vem apenas do layout de memória (AoS vs. SoA)?\\[5pt]
+        \textbf{Métricas-alvo:} latência de consulta ($\mu\text{s}$), tempo de construção (ms), faltas de L1d e instruções por consulta.
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Etapa 1: AoS vs. SoA na Linha de Cache (64 bytes)}{Por que campos frios desperdiçam banda durante consultas espaciais}
+  \begin{center}
+    \begin{tikzpicture}[font=\scriptsize, >=stealth]
+      % Linha AoS
+      \node[anchor=west, font=\small\bfseries, text=AoSOrange] at (0, 2.35) {AoS (\texttt{sizeof(EntityAoS) = 64 B} = 1 linha de cache):};
+      \draw[fill=SoALight, draw=SoABlue, thick] (0, 1.55) rectangle (1.6, 2.1);
+      \node[text=SoABlue, font=\scriptsize\bfseries] at (0.8, 1.82) {x, y (8 B)};
+      \draw[fill=AoSLight, draw=AoSOrange, thick] (1.6, 1.55) rectangle (12.0, 2.1);
+      \node[text=AoSOrange] at (6.8, 1.82) {vx, vy, massa, vida, estado, flags, padding (56 bytes frios carregados à toa)};
+
+      % Linha SoA
+      \node[anchor=west, font=\small\bfseries, text=SoABlue] at (0, 0.95) {SoA (vetores paralelos \texttt{posX[]}, \texttt{posY[]} em 1 linha de cache):};
+      \foreach \i/\a/\b in {0/0/1, 1/2/3, 2/4/5, 3/6/7, 4/8/9, 5/10/11, 6/12/13, 7/14/15} {
+        \draw[fill=SoALight, draw=SoABlue, thick] (\i*1.5, 0.15) rectangle (\i*1.5+1.5, 0.7);
+        \node[text=SoABlue, font=\scriptsize\bfseries] at (\i*1.5+0.75, 0.42) {$x_{\a}, x_{\b}$};
+      }
+      \node[anchor=west, text=InkMuted, font=\scriptsize] at (0, -0.18) {Uma linha de 64 bytes traz \textbf{16 coordenadas \texttt{float} úteis} contíguas, facilitando o \textit{prefetcher} e AVX2 (8 \texttt{floats}/instrução).};
+    \end{tikzpicture}
+  \end{center}
+
+  \vspace{0.35em}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \card{Hipótese $H_1$}{Trocar AoS por SoA reduz a latência dentro de \textbf{todas} as estruturas, crescendo quando $N$ excede a L1d/L2.}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card{Hipótese $H_2$}{O ganho favorece varreduras contíguas e pode \textbf{inverter o ranking} em cenas agrupadas (\textit{clustered}).}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card{Hipótese $H_3$}{A queda vem de menos faltas L1d e menos instruções/consulta (SIMD), tornando miss~\% enganoso sozinho.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================== SECAO 2: ETAPA 2 ====================
+\section{Etapa 2: Parcial e Lições Aprendidas}
+
+\begin{frame}{Etapa 2: O que Fizemos e os Problemas Descobertos}{Como o feedback em aula e a auditoria técnica redirecionaram o estudo}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.38\textwidth}
+      \card{Entrega Parcial (Novembro)}{
+        \begin{itemize}
+          \setlength\itemsep{0.3em}
+          \item Migração de VM para \textit{bare-metal} (Ubuntu 24.04, Intel i7-12700H).
+          \item 540 execuções com \texttt{perf stat}.
+          \item Apontava \textit{Spatial Hash} (SoA) $6{,}3\times$ à frente da \textit{QuadTree} (AoS).
+        \end{itemize}
+      }
+      \vspace{0.4em}
+      {\footnotesize\color{InkMuted}\textit{Feedback em aula:} o layout estava aninhado dentro da estrutura, o que impedia isolar os dois efeitos.}
+    \end{column}
+    \begin{column}{0.59\textwidth}
+      \alertcard{5 Problemas Identificados e Corrigidos para a Etapa 3}{
+        \begin{enumerate}
+          \setlength\itemsep{0.25em}
+          \item \textbf{Confundimento de fatores:} só existiam \textit{QuadTree}(AoS), \textit{BVH}(AoS) e \textit{Spatial Hash}(SoA).
+          \item \textbf{BVH falsa:} \texttt{BVHContiguous} fazia varredura linear $O(N)$ sem árvore de AABBs.
+          \item \textbf{Bug na QuadTree (\textit{Done Incorrectly}):} fronteiras inclusivas duplicavam \texttt{matches} em 37 de 180 cenários.
+          \item \textbf{Coleta contaminada:} laços \texttt{for} sem randomização, sem \textit{warm-up} e cronômetro somando \textit{build} + \textit{query}.
+          \item \textbf{Ruído no \texttt{perf}:} 42\% dos \texttt{llc\_miss\_pct} zerados e bimodalidade de IPC (CPU híbrida sem \texttt{taskset}).
+        \end{enumerate}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================== SECAO 3: ETAPA 3 (METODOLOGIA) ====================
+\section{Etapa 3: Refatoração, Controle e DoE}
+
+\begin{frame}{Etapa 3: Novo SUT Cruzado e Validação de Corretude}{As 3 estruturas reais em AoS e SoA com topologia idêntica}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{\textit{Spatial Hash} (CSR contíguo):} grade fixa $25 \times 25$ com vetor de deslocamentos (\textit{prefix sum}) e entidades compactadas por célula.
+        \item \textbf{\textit{BVH} real em vetor contíguo:} árvore binária \textit{top-down} de AABBs (\texttt{std::nth\_element} no maior eixo, folhas $\le 32$), travessia iterativa sem recursão.
+        \item \textbf{\textit{QuadTree} disjunta:} partição estrita ($< x_{\text{mid}}$ vs. $\ge x_{\text{mid}}$, \texttt{maxDepth = 16}), com folhas próprias em AoS ou vetores \texttt{px[]}/\texttt{py[]} em SoA.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \card{Validação \textit{Done Correctly}}{
+        Script \texttt{validar\_corretude.sh} testa todas as 6 combinações contra um oráculo \textbf{\textit{Brute-Force} $O(N^2)$} em cenas uniformes e agrupadas.\\[6pt]
+        \textbf{Resultado:} \textbf{100\%} de concordância exata no número de \texttt{matches}, com zero divergências nas 1.974 execuções.
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Ambiente Físico e Controle Experimental (\texttt{BOAS})}{Isolamento no P-core 0 e contadores de hardware sem multiplexação}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{tabular}{@{}lp{4.8cm}@{}}
+        \toprule
+        \textbf{Item} & \textbf{Configuração Real} \\
+        \midrule
+        CPU & Intel Core Ultra 9 185H (6 P-cores + E-cores; L1d 48~KB/P-core, L2 18~MiB, L3 24~MiB) \\
+        RAM / SO & 30~GiB / Ubuntu Linux (Kernel \texttt{7.0.0}) \\
+        Compilador & \texttt{g++ 15.2.0} (\texttt{-O2 -std=c++17 -march=native}) \\
+        Monitor & \texttt{perf 7.0.14} (\texttt{perf\_event\_paranoid = -1}) \\
+        Afinidade & Fixa no P-core~0 (\texttt{taskset -c 0}) \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \card{Instrumentação Limpa via \texttt{perf --control}}{
+        \begin{itemize}
+          \setlength\itemsep{0.25em}
+          \item Separação estrita entre \texttt{build\_us} e \texttt{query\_lat\_us}, após \textit{warm-up} descartado (500 consultas).
+          \item Contadores \texttt{cpu\_core/*} ativados por FIFO \textbf{apenas} no laço de consultas: \textbf{100\% ativo}, zero leituras zeradas.
+          \item Metadados gravados automaticamente em \texttt{*\_metadata.txt} + \texttt{cpu\_freq\_khz} por rodada.
+        \end{itemize}
+      }
+      \vspace{0.3em}
+      {\scriptsize\color{AoSOrange}\textbf{Nota transparente:} sem \texttt{sudo}, o governor ficou em \texttt{powersave} (\texttt{no\_turbo=0}); a mediana ficou em 4.800~MHz (>99\% $\ge$ 4.500~MHz).}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Projeto Experimental (\texttt{DOE}) e Estudo Piloto}{Fluxo dos 5 passos da disciplina (1.974 execuções no total)}
+  \begin{center}
+    \footnotesize
+    \fcolorbox{SoABlue}{SoALight}{\textbf{1. DoE (R)} $\rightarrow$ \texttt{.csv}} $\;\rightarrow\;$
+    \fcolorbox{SoABlue}{SoALight}{\textbf{2. Coleta} $\rightarrow$ \textit{tidy} \texttt{.csv}} $\;\rightarrow\;$
+    \fcolorbox{SoABlue}{SoALight}{\textbf{3. Auditoria}} $\;\rightarrow\;$
+    \fcolorbox{AoSOrange}{AoSLight}{\textbf{4. 4-Plot} (só no caderno)} $\;\rightarrow\;$
+    \fcolorbox{SoABlue}{SoALight}{\textbf{5. Análise \& Modelos}}
+  \end{center}
+  \vspace{0.4em}
+
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \card{Piloto (300 rodadas)}{
+        Fatorial $3 \times 2 \times 5 \times 10$ aleatorizado.\\[4pt]
+        CV máximo: \textbf{7,16\%}.\\
+        Fórmula de Jain ($\pm 5\%$, IC 95\%) pediu $n_{\max} = 8$.\\[4pt]
+        Fixamos \textbf{$r = 31$} para atender $n > 30$ do \textit{Speedup-Test}.
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card{Campanha 1 (930 rodadas)}{
+        \textbf{Fatorial $3 \times 2 \times 5 \times 31$:}\\
+        3 Estruturas $\times$ 2 Layouts $\times$\\
+        5 Densidades ($1\text{k}$ a $100\text{k}$).\\[4pt]
+        Uniforme, $R = 25$, ordem global aleatorizada e pareamento por semente.
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card{Campanha 2 (744 rodadas)}{
+        \textbf{Fatorial $3 \times 2 \times 2 \times 2 \times 31$:}\\
+        $N = 30.000$ entidades.\\[4pt]
+        Distribuição (\textbf{Uniforme} vs. \textbf{Agrupada} em 12 \textit{clusters}) $\times$ Raio ($R \in \{10, 50\}$).
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Caderno Literário e Diagnósticos i.i.d. (\texttt{LIT} / \texttt{REPRO})}{Verificações gráficas mantidas exclusivamente no R Markdown}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Toda a análise vive em \texttt{notebook/caderno\_laboratorio.Rmd} (formato \textit{tidy}, geração automática das figuras e CSVs, sem tabelas digitadas à mão).
+        \item Antes da inferência, auditamos os \textbf{4-Plots do NIST} (Sequência, Defasagem Lag-1, Histograma e QQ-plot) sobre os resíduos padronizados na ordem cronológica real:
+        \begin{itemize}
+          \item \textbf{Séries planas} sem deriva térmica ao longo do tempo.
+          \item \textbf{Autocorrelação Lag-1 baixa:} $r = 0{,}097$ (Piloto), $0{,}103$ (C1) e $0{,}016$ (C2).
+          \item \textbf{Unimodais} (fim da bimodalidade P/E-core da Etapa~2), com leve cauda direita típica de SO real.
+        \end{itemize}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \card{Impacto na Escolha Estatística}{
+        Como alguns tratamentos apresentam leve assimetria à direita, combinamos:
+        \begin{itemize}
+          \setlength\itemsep{0.25em}
+          \item \textbf{Média + IC 95\%} e \textbf{Mediana + SIQR}.
+          \item \textbf{\textit{Blocking} pareado} por semente de cena ($\log(\text{AoS}/\text{SoA})$).
+          \item \textbf{\textit{Speedup-Test}} (Student/Welch + Wilcoxon-Mann-Whitney, $n = 31$).
+          \item \textbf{Média Geométrica} (Fleming \& Wallace) para agregar speedups.
+        \end{itemize}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================== SECAO 4: RESULTADOS ====================
+\section{Resultados Experimentais}
+
+\begin{frame}{Campanha 1: Escalabilidade Cruzada (AoS vs. SoA)}{SoA vence dentro de todas as três estruturas em todas as densidades}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.70\textwidth}
+      \centering
+      \includegraphics[width=\linewidth, height=0.73\textheight, keepaspectratio]{fig1_escalabilidade_layout.pdf}
+    \end{column}
+    \begin{column}{0.28\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \setlength\itemsep{0.6em}
+        \item Curva \textcolor{SoABlue}{\textbf{SoA}} abaixo da \textcolor{AoSOrange}{\textbf{AoS}} nos 15 cenários, sem sobreposição de ICs.
+        \item A diferença abre a partir de $N = 10\text{k}$, quando o vetor AoS (64~B/entidade) estoura as caches rápidas.
+        \item Em $N = 100\text{k}$: \textit{Spatial Hash} cai de $0{,}95~\mu\text{s}$ para \textbf{$0{,}16~\mu\text{s}$}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Campanha 1: Ganho Isolado do Layout (AoS $\rightarrow$ SoA)}{Blocking pareado, Speedup-Test (15/15 significativos) e Média Geométrica}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.63\textwidth}
+      \centering
+      \includegraphics[width=\linewidth, height=0.73\textheight, keepaspectratio]{fig2_speedup_layout.pdf}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \footnotesize
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Estrutura} & \textbf{M. Geom.} & \textbf{Em 100k} \\
+        \midrule
+        Spatial Hash & \textbf{$1{,}86\times$} & \textbf{$5{,}85\times$} \\
+        BVH & $1{,}79\times$ & $2{,}33\times$ \\
+        QuadTree & $1{,}54\times$ & $2{,}19\times$ \\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.7em}
+      \begin{itemize}
+        \setlength\itemsep{0.4em}
+        \item \textbf{15/15} cenários significativos na média e na mediana ($\alpha = 0{,}05$).
+        \item $P[\text{AoS} > \text{SoA}] = 1{,}00$ em 14 de 15 casos.
+        \item Confirma \textbf{$H_1$} e a vantagem de varreduras contíguas (\textbf{$H_2$}).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Por que o SoA Vence? Evidência em Hardware (\texttt{perf})}{Queda simultânea de faltas na L1d e de instruções executadas (AVX2)}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.66\textwidth}
+      \centering
+      \includegraphics[width=\linewidth, height=0.74\textheight, keepaspectratio]{fig3_hardware_cache_ins.pdf}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item \textbf{Cache L1d ($100\text{k}$):} faltas por consulta caem quase pela metade em todas as estruturas (ex.: $63{,}3 \rightarrow 35{,}3$ no \textit{Spatial Hash}).
+        \item \textbf{Auto-vetorização AVX2:} instruções/consulta despencam \textbf{$5{,}3\times$} ($9.629 \rightarrow 1.816$).
+        \item \textbf{Armadilha do MPKI:} no \textit{Spatial Hash} 100k, o MPKI de L1d \emph{sobe} ($6{,}6 \rightarrow 19{,}4$) só porque o denominador encolheu! Por isso usamos faltas \emph{por consulta} (\textbf{$H_3$}).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Orçamento de 60~FPS: Construção vs. Consulta}{Em cenas dinâmicas ($N = 100.000$), reconstruir a árvore pesa muito}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.65\textwidth}
+      \centering
+      \includegraphics[width=\linewidth, height=0.73\textheight, keepaspectratio]{fig4_build_vs_query.pdf}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \setlength\itemsep{0.55em}
+        \item Simulação de 1 quadro completo: \textbf{1 \textit{build} + 5.000 consultas} frente ao teto de \textbf{16,67~ms}.
+        \item \textbf{\textit{Spatial Hash} (SoA):} fecha o quadro em apenas \textbf{1,58~ms} (menos de 10\% do orçamento).
+        \item \textbf{\textit{BVH} (AoS):} estoura 60~FPS (\textbf{17,83~ms}), dominada pelos 12,96~ms de construção.
+        \item Na \textit{QuadTree}, o SoA derruba o quadro de 14,45~ms para \textbf{8,62~ms}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Modelagem Linear e Alocação de Variação (ANOVA)}{O layout explica quase tanta variância quanto a própria estrutura espacial}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.60\textwidth}
+      \centering
+      \includegraphics[width=\linewidth, height=0.72\textheight, keepaspectratio]{fig5_anova_variacao.pdf}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \card{Destaques da Modelagem ($\log(\text{latência})$)}{
+        \scriptsize
+        \begin{itemize}
+          \setlength\itemsep{0.2em}
+          \item \textbf{Layout (9,1\%)} quase empata com \textbf{Estrutura (9,7\%)}; somando interações, memória passa de 14\%.
+          \item \textbf{Erro residual:} apenas \textbf{0,09\%} ($R^2_{\text{aj}} = 0{,}9991$ em \texttt{m4}).
+          \item \textbf{Parcimônia (\texttt{m3}, 12 params):} $R^2_{\text{aj}} = 0{,}976$; prediz $0{,}133~\mu\text{s}$ em $N=50\text{k}$ para \textit{Spatial Hash} SoA (IC $[0{,}129; 0{,}137]$, IP $[0{,}101; 0{,}176]$).
+        \end{itemize}
+      }
+      \vspace{0.3em}
+      \scriptsize
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Expoente $k$ ($t \propto N^k$)} & \textbf{AoS} & \textbf{SoA} \\
+        \midrule
+        Spatial Hash & $0{,}609$ & \textbf{$0{,}246$} \\
+        BVH & $0{,}460$ & $0{,}400$ \\
+        QuadTree & $0{,}609$ & $0{,}527$ \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Campanha 2: Cenas Agrupadas e Inversão de Ranking}{O efeito mais forte do estudo ($N = 30.000$, Uniforme vs. 12 \textit{Clusters})}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.66\textwidth}
+      \centering
+      \includegraphics[width=\linewidth, height=0.74\textheight, keepaspectratio]{fig6_campanha2_clustered.pdf}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \setlength\itemsep{0.5em}
+        \item \textbf{Agrupada, $R = 10$ (cruzamento):}
+        \begin{itemize}
+          \scriptsize
+          \item Em \textcolor{AoSOrange}{\textbf{AoS}}: \textit{BVH} ($0{,}85~\mu\text{s}$) e \textit{QuadTree} ($1{,}03~\mu\text{s}$) batem o \textit{Spatial Hash} (\textbf{$1{,}83~\mu\text{s}$}, o pior!).
+          \item Em \textcolor{SoABlue}{\textbf{SoA}}: \textit{Spatial Hash} cai \textbf{$10{,}4\times$} para \textbf{$0{,}18~\mu\text{s}$} e vira o \textbf{melhor}!
+        \end{itemize}
+        \item \textbf{Agrupada, $R = 50$:} speedup de \textbf{$10{,}5\times$} no \textit{Spatial Hash} (IPC $2{,}23 \rightarrow 3{,}40$).
+        \item \textbf{\textit{Blocking} pareado brilhou:} correlação AoS--SoA na mesma cena chegou a \textbf{$0{,}967$}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================== SECAO 5: DISCUSSAO E CONCLUSOES ====================
+\section{Discussão, Conclusões e IA}
+
+\begin{frame}{Discussão Crítica e Limitações do Estudo (\texttt{DISC})}{O que os resultados ensinam e até onde podemos generalizar}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \card{Lições Metodológicas}{
+        \begin{itemize}
+          \setlength\itemsep{0.4em}
+          \item Comparar estruturas sem separar o layout de memória pode levar à escolha errada de algoritmo.
+          \item Normalizar contadores por consulta evita a armadilha do MPKI sob vetorização SIMD.
+          \item Separar \textit{build} e \textit{query} mudou completamente a leitura sobre a BVH em jogos dinâmicos.
+        \end{itemize}
+      }
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \alertcard{Limitações e Ameaças à Validade}{
+        \begin{itemize}
+          \setlength\itemsep{0.4em}
+          \item \textbf{Clock/Turbo:} \texttt{powersave} e \texttt{no\_turbo=0} por falta de \texttt{sudo} (mitigado por randomização e log de frequência).
+          \item \textbf{Single-thread:} não mede contenção de L3/RAM entre múltiplos núcleos.
+          \item \textbf{Rebuild do zero:} não implementa \textit{refit} incremental da BVH para cenas pouco dinâmicas.
+          \item \textbf{Carga sintética e 1 CPU:} valores absolutos dependem do compilador e da microarquitetura.
+        \end{itemize}
+      }
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Conclusões e Recomendações Práticas (\texttt{CONCL})}{Guia direto para escolha em motores de jogos 2D}
+  \vspace{0.3em}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \card{1. Cenas Dinâmicas}{
+        \textbf{Use \textit{Spatial Hash} em SoA.}\\[5pt]
+        Liderou em latência nas cenas uniformes e agrupadas e reconstrói 100k entidades em \textbf{0,77~ms} (quadro total de 1,58~ms).
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \card{2. Mundo Estático / Refit}{
+        \textbf{Considere \textit{BVH} em SoA.}\\[5pt]
+        Tem consulta rápida ($0{,}42~\mu\text{s}$ em 100k) e lida bem com escalas variadas, desde que não reconstrua do zero a cada quadro.
+      }
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \alertcard{3. Regra de Ouro}{
+        \textbf{Otimize o layout antes de trocar a árvore.}\\[5pt]
+        Separar \texttt{posX[]}/\texttt{posY[]} entregou ganhos entre \textbf{$1{,}5\times$ e $10{,}5\times$} sem reescrever o algoritmo espacial.
+      }
+    \end{column}
+  \end{columns}
+
+  \vspace{0.7em}
+  \begin{center}
+    \small\color{InkDark}
+    \textbf{Síntese:} as três hipóteses ($H_1, H_2, H_3$) foram confirmadas, mostrando que o layout de memória pesa quase tanto quanto a escolha da estrutura espacial.
+  \end{center}
+\end{frame}
+
+\begin{frame}{Transparência no Uso de Ferramentas de IA}{Conformidade com os 6 itens da Seção 5.3 do enunciado}
+  \begin{columns}[T, onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{enumerate}
+        \setlength\itemsep{0.45em}
+        \item \textbf{Agentes:} \textit{Gemini Notebook} (Etapa~2) e \textit{Antigravity CLI} / Gemini (Etapa~3).
+        \item \textbf{Condições de uso:} supervisionado passo a passo, com decisões de escopo aprovadas antes de cada mudança.
+        \item \textbf{Dados fornecidos:} slides/PDFs de INF01146, anotações de aula (4-Plots), código/dados da Etapa~2 e CSVs brutos da Etapa~3.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \footnotesize
+      \begin{enumerate}
+        \setcounter{enumi}{3}
+        \setlength\itemsep{0.45em}
+        \item \textbf{Fluxo e critérios:} pedido pontual $\rightarrow$ revisão crítica $\rightarrow$ teste local. A auditoria conjunta expôs e rejeitou os erros da Etapa~2 e corrigiu gráficos com cortes/legendas duplicadas.
+        \item \textbf{Validação humana:} compilação, teste contra \textit{Brute-Force}, 1.974 rodadas \textit{bare-metal} locais e conferência de cada número frente aos CSVs.
+        \item \textbf{Escopo assistido:} auditoria, refatoração C++/R/Bash, caderno R Markdown e revisão de estrutura LaTeX (artigo e slides).
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ==================== SLIDE FINAL ====================
+\begin{frame}[plain]
+  \vspace{1.4cm}
+  \begin{center}
+    {\Huge\bfseries\color{SoABlue}Obrigado!}
+    \vspace{0.45cm}
+
+    {\normalsize\color{InkDark}Repositório reprodutível completo em \texttt{etapa3/} (Git, C++, R DoE, dados brutos, caderno HTML, artigo ACM e slides)}
+    \vspace{0.6cm}
+
+    {\color{AoSOrange}\rule{0.25\linewidth}{1.5pt}}
+    \vspace{0.6cm}
+
+    {\normalsize\bfseries Guilherme Martins Mulazzani}\\
+    {\small\color{InkMuted}Instituto de Informática, UFRGS}\\
+    {\small\color{InkMuted}INF01146: Avaliação de Desempenho de Sistemas Computacionais}
+  \end{center}
+\end{frame}
+
+\end{document}
