@@ -37,6 +37,11 @@ filter <- dplyr::filter
 select <- dplyr::select
 lag    <- dplyr::lag
 
+# Evita gerar Rplots.pdf quando o script .R extraido (tangle) roda via Rscript no terminal
+if (!interactive() && is.null(knitr::current_input())) {
+  grDevices::pdf(NULL)
+}
+
 # Caminhos relativos robustos (funciona rodando na raiz etapa3/ ou dentro de etapa3/notebook/)
 root_dir <- if (dir.exists("data")) "." else ".."
 dir_data <- file.path(root_dir, "data")
@@ -826,10 +831,10 @@ p_fig4 <- ggplot() +
     color = "#0072B2", linewidth = 2.0
   ) +
   # IC 95% e medias com formas distintas (legivel em P&B)
-  geom_errorbarh(
+  geom_errorbar(
     data = df_pts_f4,
     aes(y = cenario, xmin = pmax(0, valor - ci95), xmax = valor + ci95, color = Etapa),
-    height = 0.22, linewidth = 0.65
+    width = 0.22, linewidth = 0.65, orientation = "y"
   ) +
   geom_point(
     data = df_pts_f4,

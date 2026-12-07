@@ -35,7 +35,8 @@ etapa3/
 │   ├── benchmark.cpp                  # SUT em C++17 (QuadTree, BVH real, Spatial Hash, BruteForce; AoS e SoA)
 │   ├── validar_corretude.sh           # Validação 100% exata de matches contra Brute-Force
 │   ├── gerar_doe.R                    # Geração dos projetos experimentais aleatorizados (CSV)
-│   └── executar_experimentos.sh       # Runner controlado com taskset, perf --control e metadados
+│   ├── executar_experimentos.sh       # Runner controlado com taskset, perf --control e metadados
+│   └── analise_desempenho.R           # Script R executável extraído do caderno (tangle via knitr::purl)
 ├── doe/
 │   ├── projeto_piloto.csv
 │   └── projeto_campanha1.csv
@@ -84,9 +85,15 @@ Execução das campanhas:
 ./code/executar_experimentos.sh doe/projeto_campanha1.csv data/campanha1_raw.csv 0
 ```
 
-### 4. Renderizar o Caderno Literário e Regenerar Figuras/Tabelas
+### 4. Reproduzir Análises, Tabelas e Todos os 5 Gráficos em R
+Via script R direto no terminal (sem depender de Pandoc / RStudio):
+```bash
+Rscript code/analise_desempenho.R
+```
+Ou renderizando o caderno completo de Programação Literária (operações *weave* para HTML e *tangle* para `.R`):
 ```bash
 Rscript -e "rmarkdown::render('notebook/caderno_laboratorio.Rmd')"
+Rscript -e "knitr::purl('notebook/caderno_laboratorio.Rmd', output = 'code/analise_desempenho.R', documentation = 1)"
 ```
 
 ### 5. Compilar o Relatório ACM e os Slides Beamer (LaTeX)
