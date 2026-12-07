@@ -797,55 +797,111 @@ salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.0, height = 5.6)
 
 ## Figura 4 — Orçamento de Tempo Real (60 FPS = 16,67 ms): Construção (*Build*) vs. Consultas (*Query*) em $N = 100.000$
 
-```{r fig4-build-vs-query, fig.width=7.6, fig.height=4.2}
-df_frame100k <- df_c1 %>%
+> **Boas práticas de visualização (`aula19` / DSBOX):** em vez de um gráfico de barras empilhadas com barra de erro (*dynamite plot*), que desperdiça tinta e esconde a distribuição real das 31 execuções, usamos um **gráfico de pontos e segmentos (Cleveland)** exibindo todas as observações individuais, a parcela de *Build*, o acréscimo de 5.000 consultas e o IC 95% do quadro total.
+
+```{r fig4-build-vs-query, fig.width=7.8, fig.height=4.3}
+df_frame100k_raw <- df_c1 %>%
   filter(densidade == 100000) %>%
   mutate(
-    cenario = paste0(estrutura, "\n(", layout, ")"),
-    build_ms = build_us / 1000.0,
-    query_5k_ms = (5000 * query_lat_us) / 1000.0
-  ) %>%
+    cenario     = paste0(estrutura, " (", layout, ")"),
+    build_ms    = build_us / 1000.0,
+    query_5k_ms = (5000 * query_lat_us) / 1000.0,
+    total_ms    = build_ms + query_5k_ms
+  )
+
+df_frame100k <- df_frame100k_raw %>%
   group_by(estrutura, layout, cenario) %>%
   summarise(
-    Build = mean(build_ms),
-    `5.000 Consultas` = mean(query_5k_ms),
-    total_ms = mean(build_ms + query_5k_ms),
-    total_ci95 = qt(0.975, df = n() - 1) * sd(build_ms + query_5k_ms) / sqrt(n()),
-    .groups = "drop"
+    build_mean = mean(build_ms),
+    build_ci95 = qt(0.975, df = n() - 1) * sd(build_ms) / sqrt(n()),
+    total_mean = mean(total_ms),
+    total_ci95 = qt(0.975, df = n() - 1) * sd(total_ms) / sqrt(n()),
+    .groups    = "drop"
   ) %>%
-  arrange(total_ms) %>%
+  arrange(desc(total_mean)) %>%
   mutate(cenario = factor(cenario, levels = cenario))
 
-df_frame_long <- df_frame100k %>%
-  pivot_longer(cols = c(Build, `5.000 Consultas`), names_to = "Fase", values_to = "Tempo_ms")
+df_frame100k_raw <- df_frame100k_raw %>%
+  mutate(cenario = factor(cenario, levels = levels(df_frame100k$cenario)))
+
+df_pts_f4 <- bind_rows(
+  df_frame100k %>% transmute(cenario, valor = build_mean, ci95 = build_ci95, Etapa = "Apenas Build"),
+  df_frame100k %>% transmute(cenario, valor = total_mean, ci95 = total_ci95, Etapa = "Quadro total (Build + 5.000 consultas)")
+) %>%
+  mutate(Etapa = factor(Etapa, levels = c("Apenas Build", "Quadro total (Build + 5.000 consultas)")))
 
 p_fig4 <- ggplot() +
-  geom_col(data = df_frame_long, aes(x = cenario, y = Tempo_ms, fill = Fase),
-           width = 0.65, color = "grey20", linewidth = 0.3) +
-  geom_errorbar(data = df_frame100k,
-                aes(x = cenario, ymin = total_ms - total_ci95, ymax = total_ms + total_ci95),
-                width = 0.2, linewidth = 0.6) +
-  geom_hline(yintercept = 16.67, linetype = "dashed", color = "#D55E00", linewidth = 0.8) +
-  annotate("text", x = 1.35, y = 17.5, label = "Orçamento de quadro 60 FPS (16,67 ms)",
-           color = "#D55E00", fontface = "bold", size = 3.3, hjust = 0) +
-  scale_fill_manual(values = c("Build" = "#56B4E9", "5.000 Consultas" = "#0072B2")) +
-  scale_y_continuous(limits = c(0, NA), expand = expansion(mult = c(0, 0.12))) +
+  # Observacoes individuais brutas (n = 31) para Build e Total
+  geom_jitter(
+    data = df_frame100k_raw,
+    aes(x = build_ms, y = cenario),
+    color = "#56B4E9", shape = 15, alpha = 0.25, size = 1.2, height = 0.14, width = 0
+  ) +
+  geom_jitter(
+    data = df_frame100k_raw,
+    aes(x = total_ms, y = cenario),
+    color = "#0072B2", shape = 16, alpha = 0.28, size = 1.2, height = 0.14, width = 0
+  ) +
+  # Segmento de 0 -> Build e de Build -> Total (sem barras cheias)
+  geom_segment(
+    data = df_frame100k,
+    aes(x = 0, xend = build_mean, y = cenario, yend = cenario),
+    color = "#56B4E9", linewidth = 1.6, alpha = 0.85
+  ) +
+  geom_segment(
+    data = df_frame100k,
+    aes(x = build_mean, xend = total_mean, y = cenario, yend = cenario),
+    color = "#0072B2", linewidth = 2.0
+  ) +
+  # IC 95% e medias com formas distintas (legivel em P&B)
+  geom_errorbarh(
+    data = df_pts_f4,
+    aes(y = cenario, xmin = pmax(0, valor - ci95), xmax = valor + ci95, color = Etapa),
+    height = 0.22, linewidth = 0.65
+  ) +
+  geom_point(
+    data = df_pts_f4,
+    aes(x = valor, y = cenario, color = Etapa, shape = Etapa),
+    size = 3.2
+  ) +
+  geom_vline(xintercept = 16.67, linetype = "dashed", color = "#D55E00", linewidth = 0.8) +
+  annotate("text", x = 16.35, y = "Spatial Hash (SoA)", label = "Orçamento 60 FPS\n(16,67 ms)",
+           color = "#D55E00", fontface = "bold", size = 3.1, hjust = 1, vjust = 0.5) +
+  geom_text(
+    data = df_frame100k,
+    aes(x = total_mean, y = cenario,
+        label = gsub("\\.", ",", sprintf("%.2f ms", total_mean))),
+    vjust = -1.05, hjust = 0.5, size = 3.05, fontface = "bold", color = "grey15"
+  ) +
+  scale_color_manual(values = c(
+    "Apenas Build" = "#56B4E9",
+    "Quadro total (Build + 5.000 consultas)" = "#0072B2"
+  )) +
+  scale_shape_manual(values = c(
+    "Apenas Build" = 15,
+    "Quadro total (Build + 5.000 consultas)" = 16
+  )) +
+  scale_x_continuous(limits = c(0, 20.5), expand = expansion(mult = c(0, 0.02))) +
+  scale_y_discrete(expand = expansion(add = c(0.55, 0.75))) +
   labs(
     title    = "Decomposição de Custo por Quadro em N = 100.000 (Build vs. 5.000 Consultas)",
-    subtitle = "Barras ordenadas do menor ao maior tempo total (média ± IC 95% do total)",
-    x        = "Estrutura Espacial e Layout de Memória",
-    y        = "Tempo total por quadro (ms)",
-    fill     = "Fase do quadro:"
+    subtitle = "Gráfico de pontos e segmentos (n = 31 observações brutas + média e IC 95%), ordenado do melhor ao pior",
+    x        = "Tempo por quadro (ms)",
+    y        = NULL,
+    color    = "Etapa:",
+    shape    = "Etapa:"
   ) +
   theme_artigo(10.5)
 
 print(p_fig4)
-salvar_fig(p_fig4, "fig4_build_vs_query", width = 7.6, height = 4.2)
+salvar_fig(p_fig4, "fig4_build_vs_query", width = 7.8, height = 4.3)
 ```
 
 ## Figura 5 — Alocação de Variação (ANOVA do Modelo Linear `m4`)
 
-```{r fig5-anova, fig.width=7.4, fig.height=3.8}
+> **Boas práticas de visualização (`aula19` — *Minimize Ink*):** usamos um **gráfico de pontos de Cleveland (*lollipop*)** ordenado do maior para o menor impacto, com origem explícita em `0%` e rótulos diretos, maximizando a razão informação/tinta em relação a um gráfico de barras tradicional.
+
+```{r fig5-anova, fig.width=7.6, fig.height=3.9}
 nomes_bonitos <- c(
   "factor(densidade)"                    = "Densidade (N)",
   "estrutura"                            = "Estrutura Espacial",
@@ -860,25 +916,28 @@ nomes_bonitos <- c(
 anova_plot <- anova_m4 %>%
   mutate(
     Termo_lbl = recode(Termo, !!!nomes_bonitos),
-    Termo_lbl = fct_reorder(Termo_lbl, Pct_Variacao)
+    Termo_lbl = fct_reorder(Termo_lbl, Pct_Variacao),
+    lbl_pct   = gsub("\\.", ",", sprintf("%.2f%%", Pct_Variacao))
   )
 
-p_fig5 <- ggplot(anova_plot, aes(x = Termo_lbl, y = Pct_Variacao)) +
-  geom_col(fill = "#0072B2", width = 0.65, color = "grey20", linewidth = 0.3) +
-  geom_text(aes(label = sprintf("%.2f%%", Pct_Variacao)), hjust = -0.15, size = 3.2, fontface = "bold") +
-  coord_flip() +
-  scale_y_continuous(limits = c(0, max(anova_plot$Pct_Variacao) * 1.18),
+p_fig5 <- ggplot(anova_plot, aes(x = Pct_Variacao, y = Termo_lbl)) +
+  geom_segment(aes(x = 0, xend = Pct_Variacao, y = Termo_lbl, yend = Termo_lbl),
+               color = "#0072B2", linewidth = 0.9) +
+  geom_point(color = "#0072B2", size = 3.4) +
+  geom_text(aes(label = lbl_pct), hjust = -0.22, size = 3.2, fontface = "bold", color = "grey15") +
+  scale_x_continuous(limits = c(0, max(anova_plot$Pct_Variacao) * 1.18),
+                     expand = expansion(mult = c(0, 0.02)),
                      labels = function(x) paste0(x, "%")) +
   labs(
     title    = "Alocação de Variação de log(Latência) — Campanha 1 (Fatorial 3 × 2 × 5)",
-    subtitle = "Percentual da Soma de Quadrados Total explicada por cada fator e interação (ANOVA)",
-    x        = NULL,
-    y        = "Fração da variação total explicada (%)"
+    subtitle = "Gráfico de pontos de Cleveland: percentual da Soma de Quadrados Total explicada (ANOVA)",
+    x        = "Fração da variação total explicada (%)",
+    y        = NULL
   ) +
   theme_artigo(10.5)
 
 print(p_fig5)
-salvar_fig(p_fig5, "fig5_anova_variacao", width = 7.4, height = 3.8)
+salvar_fig(p_fig5, "fig5_anova_variacao", width = 7.6, height = 3.9)
 ```
 
 ## Figura 6 — Campanha 2: Interação de Cruzamento sob Workload Agrupado (*Clustered*)

@@ -56,7 +56,7 @@ etapa3/
 │   ├── acmart.cls                     # Classe oficial ACM Primary Article Template v2.14
 │   └── ACM-Reference-Format.bst       # Estilo bibliográfico oficial da ACM
 └── slides/
-    └── apresentacao_final.tex         # Slides completos da apresentação em LaTeX Beamer (16:9)
+    └── apresentacao_final.tex         # Slides da apresentação no tema Beamer oficial do INF-UFRGS (\usetheme{Inf})
 ```
 
 ---
@@ -94,15 +94,12 @@ Rscript -e "rmarkdown::render('notebook/caderno_laboratorio.Rmd')"
 ```
 
 ### 5. Compilar o Relatório ACM e os Slides Beamer (LaTeX)
-No Overleaf, basta enviar a pasta `report/` (ou `slides/`) junto com a pasta `graphics/` e compilar com `pdfLaTeX`. Para compilar localmente no Ubuntu/Debian:
+No Overleaf, envie `report/` junto com `graphics/` para o relatório ACM (`pdfLaTeX`). Para os slides (`slides/apresentacao_final.tex`), utilize o projeto modelo Beamer oficial do INF-UFRGS (`\usetheme{Inf}`) no Overleaf com a pasta `graphics/` ao lado. Para compilar o relatório localmente no Ubuntu/Debian:
 ```bash
 sudo apt install texlive-latex-recommended texlive-latex-extra texlive-fonts-extra texlive-lang-portuguese texlive-pictures
 
 # Relatório final (ACM acmsmall)
 cd report && pdflatex relatorio_final.tex && bibtex relatorio_final && pdflatex relatorio_final.tex && pdflatex relatorio_final.tex && cd ..
-
-# Slides da apresentação (Beamer 16:9)
-cd slides && pdflatex apresentacao_final.tex && pdflatex apresentacao_final.tex && cd ..
 ```
 
 ### 6. Empacotar Entrega no Formato `.tgz` (Seção 6 de `Projeto.pdf`)
