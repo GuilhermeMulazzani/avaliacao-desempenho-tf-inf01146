@@ -7,7 +7,6 @@
 # Gera projetos fatoriais completos cruzados, balanceados e aleatorizados:
 #   1. Piloto       : 3 x 2 x 5 x 10 = 300 execucoes (para dimensionar n - Jain Cap. 13)
 #   2. Campanha 1   : 3 x 2 x 5 x 31 = 930 execucoes (Escalabilidade & Layout AoS vs SoA)
-#   3. Campanha 2   : 3 x 2 x 2 x 2 x 31 = 744 execucoes (Workload Uniforme vs Clustered & Raio)
 # ==============================================================================
 
 suppressPackageStartupMessages({
@@ -81,20 +80,6 @@ camp1 <- gerar_projeto(
 )
 write_csv(camp1, file.path(doe_dir, "projeto_campanha1.csv"))
 
-# 3. Campanha 2 — Sensibilidade de Workload 3 x 2 x 2 x 2 em N = 30.000 (r = 31 replicacoes)
-camp2 <- gerar_projeto(
-  estruturas  = c("quadtree", "bvh", "spatial_hash"),
-  layouts     = c("aos", "soa"),
-  densidades  = c(30000),
-  dists       = c("uniform", "clustered"),
-  raios       = c(10, 50),
-  replicacoes = 31L,
-  seed_doe    = 202603L,
-  passes_map  = c("30000" = 3L)
-)
-write_csv(camp2, file.path(doe_dir, "projeto_campanha2.csv"))
-
 cat(sprintf("[OK] Projetos experimentais randomizados salvos em %s:\n", doe_dir))
 cat(sprintf("  - projeto_piloto.csv    : %d execucoes (3 x 2 x 5 x 10)\n", nrow(piloto)))
 cat(sprintf("  - projeto_campanha1.csv : %d execucoes (3 x 2 x 5 x 31)\n", nrow(camp1)))
-cat(sprintf("  - projeto_campanha2.csv : %d execucoes (3 x 2 x 2 x 2 x 31)\n", nrow(camp2)))

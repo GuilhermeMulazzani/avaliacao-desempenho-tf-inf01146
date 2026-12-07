@@ -116,7 +116,7 @@ Durante a revisão crítica da Etapa 2 (incluindo o *feedback* em aula de que a 
 ## Hipóteses Científicas Falseáveis (Popper)
 
 - **$H_1$ (Efeito Puro do Layout):** Dentro de *cada* estrutura espacial, substituir `AoS` (entidades de 64 B com campos quentes e frios intercalados) por `SoA` (vetores paralelos `posX[]`/`posY[]`) reduz significativamente a latência de consulta, e esse ganho cresce à medida que o *working set* excede a cache L1d/L2.
-- **$H_2$ (Interação Estrutura $\times$ Layout $\times$ Workload):** O ganho do layout `SoA` não é uniforme entre estruturas — estruturas com varredura contígua de candidatos (`Spatial Hash` e folhas de `BVH`) beneficiam-se mais (via localidade espacial + vetorização AVX2) do que árvores com *pointer chasing* (`QuadTree`). Sob distribuição agrupada (*clustered*, Campanha 2), a troca de `AoS` para `SoA` pode alterar o ranqueamento relativo entre estruturas.
+- **$H_2$ (Interação Estrutura $\times$ Layout $\times$ Densidade):** O ganho do layout `SoA` não é uniforme entre estruturas nem entre densidades — estruturas com varredura contígua de candidatos (`Spatial Hash` e folhas de `BVH`) beneficiam-se mais (via localidade espacial + vetorização AVX2) do que árvores com *pointer chasing* (`QuadTree`), e essa vantagem cresce à medida que o *working set* transborda as caches L1d/L2.
 - **$H_3$ (Mecanismo Microarquitetural):** A redução de latência proporcionada pelo layout `SoA` é explicada pela queda simultânea de **faltas na cache L1d por consulta** (`l1d_misses / query`) e de **instruções executadas por consulta** (`instructions / query`, efeito SIMD), sendo essas métricas mais fidedignas do que a taxa percentual bruta de *misses* isolada.
 
 ## Metadados Automáticos da Plataforma Experimental
@@ -177,7 +177,6 @@ formatar_fatores <- function(df) {
 
 df_piloto <- read_csv(file.path(dir_data, "piloto_raw.csv"),    show_col_types = FALSE) %>% formatar_fatores()
 df_c1     <- read_csv(file.path(dir_data, "campanha1_raw.csv"), show_col_types = FALSE) %>% formatar_fatores()
-df_c2     <- read_csv(file.path(dir_data, "campanha2_raw.csv"), show_col_types = FALSE) %>% formatar_fatores()
 
 auditar <- function(df, nome) {
   mcheck <- df %>%
@@ -198,13 +197,12 @@ auditar <- function(df, nome) {
 
 tab_auditoria <- bind_rows(
   auditar(df_piloto, "Piloto (3x2x5 x 10)"),
-  auditar(df_c1,     "Campanha 1 (3x2x5 x 31)"),
-  auditar(df_c2,     "Campanha 2 (3x2x2x2 x 31)")
+  auditar(df_c1,     "Campanha Principal (3x2x5 x 31)")
 )
 kable(tab_auditoria, caption = "Auditoria de integridade, corretude e qualidade do perf stat nos logs brutos.")
 ```
 
-**Interpretação da auditoria:** Todas as `r nrow(df_piloto) + nrow(df_c1) + nrow(df_c2)` execuções das três campanhas apresentaram **100% de tempo ativo no `perf stat`** (zero multiplexação), **zero leituras zeradas** de instruções ou faltas L1d, e **zero divergências de `matches`** entre as estruturas e layouts na mesma instância espacial — confirmando o desfecho *Done Correctly* (Jain, Cap. 3). A frequência mediana do P-core 0 permaneceu travada em ~4,8 GHz ao longo das coletas.
+**Interpretação da auditoria:** Todas as `r nrow(df_piloto) + nrow(df_c1)` execuções das duas campanhas apresentaram **100% de tempo ativo no `perf stat`** (zero multiplexação), **zero leituras zeradas** de instruções ou faltas L1d, e **zero divergências de `matches`** entre as estruturas e layouts na mesma instância espacial — confirmando o desfecho *Done Correctly* (Jain, Cap. 3). A frequência mediana do P-core 0 permaneceu travada em ~4,8 GHz ao longo das coletas.
 
 ---
 
@@ -236,7 +234,7 @@ kable(res_piloto %>% arrange(desc(n_req_5pct)) %>% head(10),
       caption = "Top 10 cenarios de maior variabilidade no Piloto e numero de replicas requeridas (precisao +-5%, IC 95%).")
 ```
 
-**Decisão metodológica fundamentada:** o pior cenário do piloto exigiu apenas `r max(res_piloto$n_req_5pct)` réplicas para precisão $\pm 5\%$ a 95% de confiança. Ainda assim, fixamos **$r = 31$ réplicas** nas Campanhas 1 e 2 para satisfazer simultaneamente a condição $n > 30$ exigida pelo protocolo rigoroso do **Speedup-Test** (Touati, Worms & Briais, 2012) caso algum tratamento apresente desvio de normalidade.
+**Decisão metodológica fundamentada:** o pior cenário do piloto exigiu apenas `r max(res_piloto$n_req_5pct)` réplicas para precisão $\pm 5\%$ a 95% de confiança. Ainda assim, fixamos **$r = 31$ réplicas** na campanha principal para satisfazer simultaneamente a condição $n > 30$ exigida pelo protocolo rigoroso do **Speedup-Test** (Touati, Worms & Briais, 2012) caso algum tratamento apresente desvio de normalidade.
 
 ---
 
@@ -326,20 +324,8 @@ gerar_4plot(sub_sh$query_lat_us, sub_sh$ordem_execucao,
             "4-Plot Individual — Campanha 1: Spatial Hash (SoA), N = 100.000 (n = 31)")
 ```
 
-## 4-Plot da Campanha 2 ($N_{\text{obs}} = 744$, Uniforme vs. Agrupada $\times$ Raio)
-
-```{r 4plot-campanha2, fig.height=5.8}
-c2_z <- df_c2 %>%
-  group_by(estrutura, layout, dist, raio) %>%
-  mutate(z_lat = (query_lat_us - mean(query_lat_us)) / sd(query_lat_us)) %>%
-  ungroup()
-
-gerar_4plot(c2_z$z_lat, c2_z$ordem_execucao,
-            "4-Plot (NIST) — Campanha 2 (744 execuções aleatorizadas, z-score intra-tratamento)")
-```
-
 **Interpretação humana dos 4-Plots (critério `LIT`):**
-- **Sequência:** as séries permanecem planas em torno de zero ao longo das 930 execuções da Campanha 1 e das 744 da Campanha 2, sem tendência monotônica de deriva térmica (*drift*) graças à aleatorização global e ao *warm-up* interno.
+- **Sequência:** as séries permanecem planas em torno de zero ao longo das 300 execuções do Piloto e das 930 execuções da Campanha Principal, sem tendência monotônica de deriva térmica (*drift*) graças à aleatorização global e ao *warm-up* interno.
 - **Defasagem (Lag 1):** a nuvem de pontos não apresenta estrutura diagonal marcante (autocorrelação $r_{\text{lag 1}}$ próxima de zero), corroborando independência entre execuções consecutivas — ao contrário da Etapa 2, onde blocos sequenciais geravam pseudo-replicação.
 - **Histograma e QQ-plot:** formato unimodal (sem bimodalidade de P-core/E-core como ocorria na Etapa 2!), com leve cauda positiva à direita típica de tempos de execução em sistemas operacionais reais (interrupções esporádicas do kernel). Essa leve assimetria motiva o uso conjunto de **estatísticas não-paramétricas (Mediana + SIQR)** e do protocolo **Speedup-Test** com $n = 31 > 30$ na seção seguinte.
 
@@ -609,65 +595,18 @@ kable(tab_pred, digits = 4,
 
 ---
 
-# Análise da Campanha 2: Sensibilidade ao Workload (Uniforme vs. Agrupado $\times$ Raio)
-
-Para evitar o **Erro 6 de Jain (carga de trabalho não representativa)** e testar a hipótese $H_2$, analisamos a Campanha 2 ($N = 30.000$, $r = 31$ réplicas por cenário, 744 execuções):
-
-```{r analise-campanha2}
-res_c2 <- df_c2 %>%
-  group_by(dist, raio, estrutura, layout) %>%
-  summarise(
-    n          = n(),
-    lat_mean   = mean(query_lat_us),
-    lat_ci95   = qt(0.975, df = n - 1) * sd(query_lat_us) / sqrt(n),
-    lat_median = median(query_lat_us),
-    lat_siqr   = IQR(query_lat_us) / 2,
-    ipc_mean   = mean(ipc),
-    l1m_q_mean = mean(l1d_m_per_q),
-    ins_q_mean = mean(ins_per_query),
-    .groups    = "drop"
-  )
-
-write_csv(res_c2, file.path(dir_proc, "tabela_campanha2.csv"))
-
-tab_sp_c2 <- df_c2 %>%
-  select(dist, raio, estrutura, replicacao, layout, query_lat_us) %>%
-  pivot_wider(names_from = layout, values_from = query_lat_us) %>%
-  group_by(dist, raio, estrutura) %>%
-  summarise(executar_speedup_test(AoS, SoA), .groups = "drop")
-
-write_csv(tab_sp_c2, file.path(dir_proc, "tabela_speedup_test_c2.csv"))
-
-kable(
-  res_c2 %>% select(dist, raio, estrutura, layout, lat_mean, lat_ci95, ipc_mean, l1m_q_mean, ins_q_mean),
-  digits = 3,
-  caption = "Campanha 2 (N = 30.000): Desempenho sob distribuição Uniforme vs. Agrupada (Clustered) e Raio 10 vs. 50."
-)
-
-kable(
-  tab_sp_c2 %>% select(dist, raio, estrutura, sp_paired_geom, sp_ci95_low, sp_ci95_high, sig_media, sig_mediana, prob_aos_gt_soa),
-  digits = 3,
-  caption = "Campanha 2: Speedup puro de Layout (AoS / SoA) por Distribuição, Raio e Estrutura (Speedup-Test)."
-)
-```
-
-**Insight central da Campanha 2 (Interação de Cruzamento — *Crossover Interaction*):**
-Sob distribuição **Agrupada (*Clustered*)** com Raio = 10, o **Spatial Hash em AoS** torna-se a **pior** estrutura do experimento (pois a grade uniforme concentra milhares de entidades em poucas células, degradando a busca linear dentro de cada célula com *stride* de 64 B), enquanto a **BVH em AoS** vence com folga. Entretanto, ao alterar **unicamente o layout de AoS para SoA**, o `Spatial Hash` obtém um ganho de layout superior a **$9\times$** (graças à auto-vetorização AVX2 sobre longos vetores contíguos `posX[]`/`posY[]` na célula populosa, elevando o IPC acima de 3,0!), **invertendo o ranking e tornando-se a estrutura mais rápida**! Esse resultado comprova de forma irrefutável a existência de uma interação de 3ª ordem (`estrutura × layout × distribuição`).
-
----
-
 # Geração Automática das Figuras Finais para o Artigo ACM (`ARTE`)
 
-Todas as figuras abaixo obedecem rigorosamente ao **Checklist Tableau** (Tabela 1.2 do ERAD/RS 2020) e à [aula19-viz.pdf](file:///home/guizani/Documentos/tf-AnaDes/arquivos-aprimoramento-ia/aula19-viz.pdf): rótulos autocontidos com unidades, formas distintas + paleta *colorblind-safe* (legíveis em P&B), observações brutas + ICs 95%, origem justificada e ausência de métricas redundantes (*double-whammy*). Cada figura é salva automaticamente em `graphics/` nos formatos **PDF vetorial** e **PNG 600 DPI**.
+Todas as figuras abaixo seguem rigorosamente as recomendações da disciplina ([aula19-viz.pdf](file:///home/guizani/Documentos/tf-AnaDes/arquivos-aprimoramento-ia/aula19-viz.pdf) e **Checklist Tableau**, Tabela 1.2 do ERAD/RS 2020): **escalas estritamente lineares com origem em zero `(0, 0)`**, ausência de gráficos de barras (*dynamite plots*) e de pizza, rótulos autocontidos com unidades, formas distintas + paleta *colorblind-safe* (legíveis em P&B), observações brutas + ICs 95% e ausência de métricas redundantes (*double-whammy*). Cada figura é salva automaticamente em `graphics/` nos formatos **PDF vetorial** e **PNG 600 DPI**.
 
 ## Figura 1 — Escalabilidade Cruzada (`AoS` vs. `SoA` dentro de cada Estrutura)
 
-```{r fig1-escalabilidade, fig.width=8.2, fig.height=4.0}
+```{r fig1-escalabilidade, fig.width=8.4, fig.height=4.0}
 p_fig1 <- ggplot() +
   geom_jitter(
     data = df_c1,
     aes(x = densidade, y = query_lat_us, color = layout, shape = layout),
-    width = 0.04, height = 0, alpha = 0.22, size = 1.2
+    width = 900, height = 0, alpha = 0.22, size = 1.1
   ) +
   geom_line(
     data = res_c1,
@@ -676,28 +615,35 @@ p_fig1 <- ggplot() +
   ) +
   geom_errorbar(
     data = res_c1,
-    aes(x = densidade, ymin = pmax(1e-4, lat_mean - lat_ci95), ymax = lat_mean + lat_ci95, color = layout),
-    width = 0.08, linewidth = 0.6
+    aes(x = densidade, ymin = pmax(0, lat_mean - lat_ci95), ymax = lat_mean + lat_ci95, color = layout),
+    width = 3200, linewidth = 0.6
   ) +
   geom_point(
     data = res_c1,
     aes(x = densidade, y = lat_mean, color = layout, shape = layout),
-    size = 2.6, fill = "white"
+    size = 2.5
   ) +
   facet_wrap(~ estrutura, nrow = 1) +
-  scale_x_log10(
-    breaks = c(1000, 3000, 10000, 30000, 100000),
-    labels = c("1k", "3k", "10k", "30k", "100k")
+  scale_x_continuous(
+    limits = c(0, 105000),
+    breaks = c(0, 25000, 50000, 75000, 100000),
+    labels = c("0", "25k", "50k", "75k", "100k"),
+    expand = expansion(mult = c(0.02, 0.03))
   ) +
-  scale_y_log10(labels = label_number(accuracy = 0.01)) +
+  scale_y_continuous(
+    limits = c(0, 1.52),
+    breaks = seq(0, 1.6, by = 0.4),
+    expand = expansion(mult = c(0, 0.03)),
+    labels = label_number(accuracy = 0.1, decimal.mark = ",")
+  ) +
   scale_color_manual(values = paleta_layout) +
   scale_shape_manual(values = formas_layout) +
   scale_linetype_manual(values = c("AoS" = "dashed", "SoA" = "solid")) +
   labs(
-    title    = "Latência de Consulta por Estrutura Espacial e Layout de Memória (Campanha 1)",
-    subtitle = "Fatorial cruzado 3 × 2 × 5 (Raio = 25, Uniforme, n = 31 réplicas); pontos brutos + média e IC 95% (t-Student)",
-    x        = "Densidade de Entidades N (escala log)",
-    y        = expression(paste("Latência média por consulta (", mu, "s, escala log)")),
+    title    = "Latência de Consulta por Estrutura Espacial e Layout de Memória",
+    subtitle = "Fatorial cruzado 3 × 2 × 5 (Raio = 25, Uniforme, n = 31 réplicas); escala linear a partir de (0, 0) com pontos brutos + IC 95%",
+    x        = "Densidade de Entidades (N)",
+    y        = expression(paste("Latência média por consulta (", mu, "s)")),
     color    = "Layout de Memória:",
     shape    = "Layout de Memória:",
     linetype = "Layout de Memória:"
@@ -705,15 +651,15 @@ p_fig1 <- ggplot() +
   theme_artigo(10.5)
 
 print(p_fig1)
-salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.2, height = 4.0)
+salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.4, height = 4.0)
 ```
 
 ## Figura 2 — Efeito Puro do Layout (`Speedup AoS / SoA` Pareado com IC 95%)
 
-```{r fig2-speedup-layout, fig.width=7.4, fig.height=4.2}
+```{r fig2-speedup-layout, fig.width=7.6, fig.height=4.2}
 # Anotacoes das medias geometricas por estrutura
 ann_gmean <- tab_gmean_c1 %>%
-  mutate(lbl = sprintf("%s (GMean = %.2fx)", estrutura, speedup_geom_global))
+  mutate(lbl = sprintf("%s (MG = %s)", estrutura, gsub("\\.", ",", sprintf("%.2fx", speedup_geom_global))))
 map_lbl <- setNames(ann_gmean$lbl, ann_gmean$estrutura)
 
 tab_sp_plot <- tab_speedup_c1 %>%
@@ -723,22 +669,30 @@ pal_lbl <- setNames(paleta_estrutura[as.character(ann_gmean$estrutura)], ann_gme
 shp_lbl <- setNames(formas_estrutura[as.character(ann_gmean$estrutura)], ann_gmean$lbl)
 
 p_fig2 <- ggplot(tab_sp_plot, aes(x = densidade, y = sp_paired_geom, color = estrutura_lbl, shape = estrutura_lbl)) +
-  geom_hline(yintercept = 1.0, linetype = "dotted", color = "grey35", linewidth = 0.7) +
+  geom_hline(yintercept = 1.0, linetype = "dotted", color = "grey35", linewidth = 0.75) +
+  annotate("text", x = 99000, y = 0.72, label = "Linha de referência: 1,0x (sem ganho)",
+           color = "grey35", size = 3.0, hjust = 1) +
   geom_line(linewidth = 0.95) +
-  geom_errorbar(aes(ymin = sp_ci95_low, ymax = sp_ci95_high), width = 0.07, linewidth = 0.65) +
+  geom_errorbar(aes(ymin = sp_ci95_low, ymax = sp_ci95_high), width = 2600, linewidth = 0.65) +
   geom_point(size = 2.8) +
-  scale_x_log10(
-    breaks = c(1000, 3000, 10000, 30000, 100000),
-    labels = c("1k", "3k", "10k", "30k", "100k")
+  scale_x_continuous(
+    limits = c(0, 105000),
+    breaks = c(0, 25000, 50000, 75000, 100000),
+    labels = c("0", "25k", "50k", "75k", "100k"),
+    expand = expansion(mult = c(0.01, 0.03))
   ) +
-  scale_y_continuous(limits = c(0.8, NA), breaks = seq(1, 7, by = 1),
-                     labels = function(x) paste0(x, "x")) +
+  scale_y_continuous(
+    limits = c(0, 6.4),
+    breaks = seq(0, 6, by = 1),
+    labels = function(x) paste0(x, "x"),
+    expand = expansion(mult = c(0, 0.03))
+  ) +
   scale_color_manual(values = pal_lbl) +
   scale_shape_manual(values = shp_lbl) +
   labs(
     title    = "Ganho Isolado do Layout SoA sobre AoS (Blocking Pareado por Instância)",
-    subtitle = "Razão geométrica pareada Latência(AoS) / Latência(SoA) com IC 95%; linha pontilhada = 1,0x (sem efeito)",
-    x        = "Densidade de Entidades N (escala log)",
+    subtitle = "Razão geométrica pareada com IC 95% em escala linear a partir de (0, 0); MG = Média Geométrica",
+    x        = "Densidade de Entidades (N)",
     y        = "Speedup puro do Layout (AoS / SoA)",
     color    = "Estrutura:",
     shape    = "Estrutura:"
@@ -747,27 +701,36 @@ p_fig2 <- ggplot(tab_sp_plot, aes(x = densidade, y = sp_paired_geom, color = est
   guides(color = guide_legend(nrow = 1))
 
 print(p_fig2)
-salvar_fig(p_fig2, "fig2_speedup_layout", width = 7.4, height = 4.2)
+salvar_fig(p_fig2, "fig2_speedup_layout", width = 7.6, height = 4.2)
 ```
 
 ## Figura 3 — Justificativa Microarquitetural (`perf stat`: L1d Misses/Query e Instruções/Query)
 
-```{r fig3-hardware, fig.width=8.5, fig.height=4.2}
+```{r fig3-hardware, fig.width=8.4, fig.height=5.6}
 p3_l1 <- ggplot(res_c1, aes(x = densidade, y = l1m_q_mean, color = layout, shape = layout, linetype = layout)) +
   geom_line(linewidth = 0.85) +
-  geom_errorbar(aes(ymin = pmax(0.05, l1m_q_mean - l1m_q_ci95), ymax = l1m_q_mean + l1m_q_ci95),
-                width = 0.07, linewidth = 0.55) +
+  geom_errorbar(aes(ymin = pmax(0, l1m_q_mean - l1m_q_ci95), ymax = l1m_q_mean + l1m_q_ci95),
+                width = 3200, linewidth = 0.55) +
   geom_point(size = 2.3) +
   facet_wrap(~ estrutura, nrow = 1) +
-  scale_x_log10(breaks = c(1000, 10000, 100000), labels = c("1k", "10k", "100k")) +
-  scale_y_log10(labels = label_number(accuracy = 0.1)) +
+  scale_x_continuous(
+    limits = c(0, 105000),
+    breaks = c(0, 50000, 100000),
+    labels = c("0", "50k", "100k"),
+    expand = expansion(mult = c(0.02, 0.03))
+  ) +
+  scale_y_continuous(
+    limits = c(0, NA),
+    expand = expansion(mult = c(0, 0.08)),
+    labels = label_number(accuracy = 1)
+  ) +
   scale_color_manual(values = paleta_layout) +
   scale_shape_manual(values = formas_layout) +
   scale_linetype_manual(values = c("AoS" = "dashed", "SoA" = "solid")) +
   labs(
-    title = "(a) Faltas na Cache L1d por Consulta (perf stat)",
-    x     = "Densidade N (log)",
-    y     = "L1d misses / consulta (log)",
+    title = "(a) Faltas Absolutas na Cache L1d por Consulta (perf stat)",
+    x     = "Densidade (N)",
+    y     = "L1d misses / consulta",
     color = "Layout:", shape = "Layout:", linetype = "Layout:"
   ) +
   theme_artigo(9.8)
@@ -776,15 +739,24 @@ p3_ins <- ggplot(res_c1, aes(x = densidade, y = ins_q_mean, color = layout, shap
   geom_line(linewidth = 0.85) +
   geom_point(size = 2.3) +
   facet_wrap(~ estrutura, nrow = 1) +
-  scale_x_log10(breaks = c(1000, 10000, 100000), labels = c("1k", "10k", "100k")) +
-  scale_y_log10(labels = label_comma()) +
+  scale_x_continuous(
+    limits = c(0, 105000),
+    breaks = c(0, 50000, 100000),
+    labels = c("0", "50k", "100k"),
+    expand = expansion(mult = c(0.02, 0.03))
+  ) +
+  scale_y_continuous(
+    limits = c(0, NA),
+    expand = expansion(mult = c(0, 0.08)),
+    labels = label_number(big.mark = ".", decimal.mark = ",")
+  ) +
   scale_color_manual(values = paleta_layout) +
   scale_shape_manual(values = formas_layout) +
   scale_linetype_manual(values = c("AoS" = "dashed", "SoA" = "solid")) +
   labs(
     title = "(b) Instruções Executadas por Consulta (efeito AVX2/SIMD)",
-    x     = "Densidade N (log)",
-    y     = "Instruções / consulta (log)",
+    x     = "Densidade (N)",
+    y     = "Instruções / consulta",
     color = "Layout:", shape = "Layout:", linetype = "Layout:"
   ) +
   theme_artigo(9.8)
@@ -792,7 +764,7 @@ p3_ins <- ggplot(res_c1, aes(x = densidade, y = ins_q_mean, color = layout, shap
 p_fig3 <- (p3_l1 + theme(legend.position = "none")) / (p3_ins + theme(legend.position = "bottom"))
 
 print(p_fig3)
-salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.0, height = 5.6)
+salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.4, height = 5.6)
 ```
 
 ## Figura 4 — Orçamento de Tempo Real (60 FPS = 16,67 ms): Construção (*Build*) vs. Consultas (*Query*) em $N = 100.000$
@@ -940,44 +912,11 @@ print(p_fig5)
 salvar_fig(p_fig5, "fig5_anova_variacao", width = 7.6, height = 3.9)
 ```
 
-## Figura 6 — Campanha 2: Interação de Cruzamento sob Workload Agrupado (*Clustered*)
-
-```{r fig6-campanha2, fig.width=8.2, fig.height=4.8}
-p_fig6 <- ggplot(res_c2, aes(x = estrutura, y = lat_mean, color = layout, shape = layout, group = layout)) +
-  geom_jitter(
-    data = df_c2,
-    aes(x = estrutura, y = query_lat_us, color = layout, shape = layout),
-    position = position_jitterdodge(jitter.width = 0.12, dodge.width = 0.45),
-    alpha = 0.22, size = 1.1
-  ) +
-  geom_errorbar(
-    aes(ymin = pmax(1e-3, lat_mean - lat_ci95), ymax = lat_mean + lat_ci95),
-    position = position_dodge(width = 0.45), width = 0.18, linewidth = 0.65
-  ) +
-  geom_point(position = position_dodge(width = 0.45), size = 2.8) +
-  facet_grid(factor(raio, labels = c("Raio = 10", "Raio = 50")) ~ dist, scales = "free_y") +
-  scale_y_log10(labels = label_number(accuracy = 0.01)) +
-  scale_color_manual(values = paleta_layout) +
-  scale_shape_manual(values = formas_layout) +
-  labs(
-    title    = "Impacto da Distribuição Espacial e do Raio de Consulta (Campanha 2, N = 30.000)",
-    subtitle = "Em carga Agrupada (Raio = 10), Spatial Hash é a pior em AoS mas inverte o ranking ao usar SoA",
-    x        = "Estrutura Espacial",
-    y        = expression(paste("Latência média por consulta (", mu, "s, escala log)")),
-    color    = "Layout de Memória:",
-    shape    = "Layout de Memória:"
-  ) +
-  theme_artigo(10.2)
-
-print(p_fig6)
-salvar_fig(p_fig6, "fig6_campanha2_clustered", width = 8.2, height = 4.8)
-```
-
 ---
 
 # Conclusões do Caderno de Laboratório
 
-1. **Validação experimental rigorosa:** todas as 1.974 execuções (Piloto + Campanha 1 + Campanha 2) mantiveram 100% de concordância exata de `matches`, zero multiplexação nos contadores de hardware e independência verificada nos 4-Plots do NIST.
-2. **Isolamento comprovado do Layout (resposta direta à Etapa 2):** o fatorial cruzado $3 \times 2 \times 5$ demonstrou que trocar apenas `AoS` $\rightarrow$ `SoA` gera ganhos estatisticamente significativos em **todas** as estruturas e densidades (*Speedup-Test*, $\alpha = 0{,}05$), atingindo $5{,}5\times$ no `Spatial Hash`, $\approx 2{,}3\times$ na `BVH` e $\approx 2{,}1\times$ na `QuadTree` em $N = 100\text{k}$.
-3. **Interação não-óbvia sob carga realista (*Clustered*):** na Campanha 2, a grade uniforme (`Spatial Hash`) perde para a `BVH` quando ambos usam `AoS` em cenário agrupado, mas a mudança para `SoA` habilita vetorização SIMD e localidade contígua, invertendo o ranking com aceleração de quase uma ordem de grandeza.
-4. **Implicação prática para Motores de Jogos (60 FPS):** separando *Build* e *Query* em $N = 100\text{k}$, apenas `Spatial Hash (SoA)` (~1,6 ms), `QuadTree (SoA)` (~8,6 ms) e `Spatial Hash (AoS)` (~7,0 ms) operam com folga bem abaixo do orçamento de 16,67 ms, enquanto a `BVH` paga alto custo de reconstrução por quadro (~11–13 ms), sendo indicada sobretudo para cenas estáticas ou reconstruções parciais (*refit*).
+1. **Validação experimental rigorosa:** todas as 1.230 execuções (300 do Piloto + 930 da Campanha Principal) mantiveram 100% de concordância exata de `matches`, zero multiplexação nos contadores de hardware e independência verificada nos 4-Plots do NIST.
+2. **Isolamento comprovado do Layout (resposta direta à Etapa 2):** o fatorial completo cruzado $3 \times 2 \times 5$ demonstrou que trocar apenas `AoS` $\rightarrow$ `SoA` gera ganhos estatisticamente significativos em **todas** as estruturas e densidades (*Speedup-Test*, 15/15 significativos a $\alpha = 0{,}05$), atingindo $5{,}85\times$ no `Spatial Hash`, $2{,}33\times$ na `BVH` e $2{,}19\times$ na `QuadTree` em $N = 100\text{k}$ (médias geométricas globais de $1{,}86\times$, $1{,}79\times$ e $1{,}54\times$).
+3. **Alocação de variância e hardware (`perf`):** pela ANOVA do modelo fatorial completo, o layout respondeu por 9,13% da variação total da latência (quase empatando com a estrutura espacial, 9,68%, com erro residual de 0,09%). Os ganhos vêm da queda simultânea de faltas absolutas na L1d por consulta e de instruções por consulta (auto-vetorização AVX2).
+4. **Implicação prática para Motores de Jogos (60 FPS):** separando *Build* e *Query* em $N = 100\text{k}$, `Spatial Hash (SoA)` (~1,58 ms), `Spatial Hash (AoS)` (~6,81 ms) e `QuadTree (SoA)` (~8,62 ms) operam com folga abaixo do orçamento de 16,67 ms, enquanto a `BVH` paga alto custo de reconstrução por quadro (11,23--12,96 ms), fazendo a `BVH (AoS)` estourar os 60 FPS (17,83 ms).
