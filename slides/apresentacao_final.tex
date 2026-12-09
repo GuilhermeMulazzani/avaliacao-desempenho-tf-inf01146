@@ -6,7 +6,6 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{amsmath}
-\usepackage{tikz}
 
 % Tema oficial do Instituto de Informatica - UFRGS
 \usetheme{Inf}
@@ -41,25 +40,11 @@
     \item \textbf{Técnica (Jain, Cap.~3):} \textbf{Medição direta} em hardware real (cache L1/L2, \textit{prefetcher} e AVX2 são difíceis de calibrar em simuladores; SimGrid foca sistemas distribuídos).
   \end{itemize}
 
-  \vspace{0.08cm}
-  \begin{center}
-    \begin{tikzpicture}[font=\scriptsize]
-      \node[anchor=west, font=\scriptsize\bfseries] at (0, 1.78) {AoS (\texttt{sizeof(EntityAoS) = 64 B} = 1 linha de cache):};
-      \draw[fill=blue!15, draw=blue!70!black, thick] (0, 1.15) rectangle (1.5, 1.60);
-      \node[font=\tiny\bfseries] at (0.75, 1.37) {x, y (8 B)};
-      \draw[fill=orange!18, draw=orange!80!black, thick] (1.5, 1.15) rectangle (10.4, 1.60);
-      \node at (5.95, 1.37) {vx, vy, massa, vida, estado, flags, padding (56 B frios carregados à toa)};
-
-      \node[anchor=west, font=\scriptsize\bfseries] at (0, 0.72) {SoA (vetores \texttt{posX[]}, \texttt{posY[]} em 1 linha de cache):};
-      \foreach \i/\a/\b in {0/0/1, 1/2/3, 2/4/5, 3/6/7, 4/8/9, 5/10/11, 6/12/13, 7/14/15} {
-        \draw[fill=blue!15, draw=blue!70!black, thick] (\i*1.3, 0.10) rectangle (\i*1.3+1.3, 0.55);
-        \node[font=\tiny\bfseries] at (\i*1.3+0.65, 0.32) {$x_{\a}, x_{\b}$};
-      }
-      \node[anchor=west, font=\tiny] at (0, -0.10) {1 linha de 64 B entrega \textbf{16 coordenadas \texttt{float} úteis} contíguas (ideal para \textit{prefetcher} e AVX2).};
-    \end{tikzpicture}
-  \end{center}
-
   \vspace{0.05cm}
+  \begin{center}
+    \includegraphics[width=0.98\linewidth, height=0.45\textheight, keepaspectratio]{fig0_layouts_aos_soa.pdf}
+  \end{center}
+  \vspace{0.02cm}
   \begin{exampleblock}{Hipóteses ($H_1, H_2, H_3$)}
     \scriptsize
     \textbf{$H_1$:} SoA reduz a latência em todas as estruturas, crescendo após estourar L1d/L2. \;
