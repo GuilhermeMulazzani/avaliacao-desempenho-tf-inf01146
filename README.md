@@ -36,7 +36,8 @@ etapa3/
 │   ├── validar_corretude.sh           # Validação 100% exata de matches contra Brute-Force
 │   ├── gerar_doe.R                    # Geração dos projetos experimentais aleatorizados (CSV)
 │   ├── executar_experimentos.sh       # Runner controlado com taskset, perf --control e metadados
-│   └── analise_desempenho.R           # Script R executável extraído do caderno (tangle via knitr::purl)
+│   ├── analise_desempenho.R           # Script R executável correspondente ao caderno
+│   └── gerar_diagrama_layouts.R       # Geração do diagrama conceitual AoS vs. SoA (fig0)
 ├── doe/
 │   ├── projeto_piloto.csv
 │   └── projeto_experimental.csv
@@ -47,7 +48,7 @@ etapa3/
 ├── notebook/
 │   ├── caderno_laboratorio.Rmd        # Caderno de laboratório em Programação Literária
 │   └── caderno_laboratorio.html       # Versão renderizada auditável
-├── graphics/                          # 5 figuras finais em escala linear a partir de (0,0) (PDF + PNG 600 DPI)
+├── graphics/                          # 5 figuras de resultados em escala linear a partir de (0,0) + diagrama fig0 (PDF + PNG 600 DPI)
 ├── report/
 │   ├── relatorio_final.tex            # Artigo final no template ACM (acmsmall)
 │   ├── referencias.bib                # Referências bibliográficas verificadas (BibTeX)
@@ -72,7 +73,7 @@ Rscript code/gerar_doe.R
 ```
 
 ### 3. Executar o Experimento Controlado em Linux Bare-Metal
-*(Opcional com privilégios de superusuário para fixar governor e desativar Turbo Boost antes da execução:)*
+Configuração aplicada antes das coletas para travar o P-core 0 em 2.300 MHz (sem Turbo Boost) e liberar os contadores do `perf`:
 ```bash
 sudo sysctl -w kernel.perf_event_paranoid=-1
 sudo cpupower -c 0 frequency-set -g performance
@@ -85,15 +86,15 @@ Execução do piloto e do experimento fatorial:
 ./code/executar_experimentos.sh doe/projeto_experimental.csv data/experimento_raw.csv 0
 ```
 
-### 4. Reproduzir Análises, Tabelas e Todos os 5 Gráficos em R
-Via script R direto no terminal (sem depender de Pandoc / RStudio):
+### 4. Reproduzir Análises, Tabelas e Todos os Gráficos em R
+Via scripts R direto no terminal (sem depender de Pandoc / RStudio):
 ```bash
 Rscript code/analise_desempenho.R
+Rscript code/gerar_diagrama_layouts.R
 ```
-Ou renderizando o caderno completo de Programação Literária (operações *weave* para HTML e *tangle* para `.R`):
+Ou renderizando o caderno completo em HTML:
 ```bash
 Rscript -e "rmarkdown::render('notebook/caderno_laboratorio.Rmd')"
-Rscript -e "knitr::purl('notebook/caderno_laboratorio.Rmd', output = 'code/analise_desempenho.R', documentation = 1)"
 ```
 
 ### 5. Compilar o Relatório ACM e os Slides Beamer (LaTeX)

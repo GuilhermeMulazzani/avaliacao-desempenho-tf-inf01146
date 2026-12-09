@@ -5,7 +5,7 @@
 # Autor: Guilherme Martins Mulazzani
 #
 # Gera projetos fatoriais completos cruzados, balanceados e aleatorizados:
-#   1. Piloto       : 3 x 2 x 5 x 10 = 300 execucoes (para dimensionar n - Jain Cap. 13)
+#   1. Piloto       : 3 x 2 x 5 x 10 = 300 execucoes (para dimensionar n replicacoes)
 #   2. Experimento  : 3 x 2 x 5 x 31 = 930 execucoes (Escalabilidade & Layout AoS vs SoA)
 # ==============================================================================
 
@@ -13,7 +13,7 @@ suppressPackageStartupMessages({
   library(tidyverse)
 })
 
-# Localiza a pasta etapa3/doe independentemente do diretorio de invocacao
+# Localiza a pasta etapa3/doe 
 args_all <- commandArgs(trailingOnly = FALSE)
 file_arg <- grep("^--file=", args_all, value = TRUE)
 script_dir <- if (length(file_arg) > 0) dirname(normalizePath(sub("^--file=", "", file_arg))) else getwd()
@@ -54,7 +54,7 @@ gerar_projeto <- function(estruturas, layouts, densidades, dists, raios,
 
 passes_padrao <- c("1000" = 25L, "3000" = 15L, "10000" = 8L, "30000" = 4L, "100000" = 2L)
 
-# 1. Projeto Piloto (r = 10 replicacoes)
+# Projeto Piloto (r = 10 replicacoes)
 piloto <- gerar_projeto(
   estruturas  = c("quadtree", "bvh", "spatial_hash"),
   layouts     = c("aos", "soa"),
@@ -67,7 +67,7 @@ piloto <- gerar_projeto(
 )
 write_csv(piloto, file.path(doe_dir, "projeto_piloto.csv"))
 
-# 2. Projeto Experimental — Fatorial Completo Cruzado 3 x 2 x 5 (r = 31 replicacoes -> n > 30 p/ Speedup-Test)
+# Projeto Experimental — Fatorial Completo Cruzado 3 x 2 x 5 (r = 31 replicacoes -> n > 30 p/ Speedup-Test)
 experimento <- gerar_projeto(
   estruturas  = c("quadtree", "bvh", "spatial_hash"),
   layouts     = c("aos", "soa"),

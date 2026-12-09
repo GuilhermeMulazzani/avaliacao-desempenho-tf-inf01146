@@ -69,9 +69,8 @@
     \scriptsize
     \begin{itemize}
       \item \textbf{Plataforma:} Intel Core Ultra 9 185H (L1d 48~KB/P-core, L2 18~MiB, L3 24~MiB), 30~GiB RAM, Ubuntu Linux (Kernel \texttt{7.0.0}), \texttt{g++ 15.2.0} (\texttt{-O2 -std=c++17 -march=native}).
-      \item \textbf{Isolamento:} afinidade fixa no P-core~0 (\texttt{taskset -c 0}), separação de \texttt{build\_us} e \texttt{query\_lat\_us} após \textit{warm-up} (500 consultas) e metadados automáticos.
-      \item \textbf{\texttt{perf stat --delay=-1 --control=fifo}:} contadores \texttt{cpu\_core/*} ligados \textbf{apenas} no laço de consultas (\textbf{100\% ativos}, zero leituras zeradas).
-      \item \textbf{Transparência:} sem \texttt{sudo}, o governor ficou em \texttt{powersave} (\texttt{no\_turbo=0}); monitoramos \texttt{cpu\_freq\_khz} em toda rodada (mediana 4.800~MHz; >99\% $\ge$ 4.500~MHz).
+      \item \textbf{Isolamento:} afinidade fixa no P-core~0 (\texttt{taskset -c 0}), \textit{governor} \texttt{performance} e Turbo desativado (\texttt{no\_turbo = 1}, clock fixo em \textbf{2.300~MHz} em 99,5\% das rodadas).
+      \item \textbf{\texttt{perf stat --delay=-1 --control=fifo}:} contadores \texttt{cpu\_core/*} ligados \textbf{apenas} no laço de consultas após \textit{warm-up} (\textbf{100\% ativos}, zero leituras zeradas) e separação de \texttt{build\_us} vs. \texttt{query\_lat\_us}.
     \end{itemize}
   \end{block}
 \end{frame}
@@ -85,7 +84,7 @@
     \scriptsize
     \begin{itemize}
       \item \textbf{Fatores:} 3 Estruturas $\times$ 2 Layouts (AoS, SoA) $\times$ 5 Densidades ($1\text{k}, 3\text{k}, 10\text{k}, 30\text{k}, 100\text{k}$), distribuição uniforme, $R = 25$, ordem global aleatorizada e pareamento por semente (\textit{blocking}).
-      \item \textbf{Dimensionamento de réplicas:} estudo piloto de 300 rodadas (CV máx. \textbf{7,16\%}) pediu $n_{\max} = 8$ pela fórmula de Jain ($\pm 5\%$, IC~95\%); fixamos \textbf{$r = 31$} para satisfazer $n > 30$ do \textit{Speedup-Test}.
+      \item \textbf{Dimensionamento de réplicas:} estudo piloto de 300 rodadas (CV máx. \textbf{12,5\%}, mediana 2,05\%) pediu $n_{\max} = 24$ pela fórmula de Jain ($\pm 5\%$, IC~95\%); fixamos \textbf{$r = 31$} para atender à precisão e à regra $n > 30$ do \textit{Speedup-Test}.
     \end{itemize}
   \end{block}
 
@@ -93,7 +92,7 @@
   \begin{exampleblock}{Caderno Literário (\texttt{.Rmd} + \texttt{analise\_desempenho.R}) e 4-Plots NIST}
     \scriptsize
     \begin{itemize}
-      \item 4-Plots (Sequência, Lag-1, Histograma, QQ-plot) e resíduos mantidos \textbf{exclusivamente no caderno}: séries planas sem deriva, $r_{\text{lag 1}} \le 0{,}103$ e distribuições unimodais.
+      \item 4-Plots (Sequência, Lag-1, Histograma, QQ-plot) e resíduos mantidos \textbf{exclusivamente no caderno}: séries planas sem deriva e distribuições unimodais (piloto $r_{\text{lag 1}} = -0{,}10$, experimento $0{,}30$).
       \item Leve cauda à direita típica de SO real $\Rightarrow$ combinamos Média/IC~95\%, Mediana/SIQR, \textit{blocking} pareado, \textit{Speedup-Test} e Média Geométrica (Fleming \& Wallace).
     \end{itemize}
   \end{exampleblock}
@@ -111,7 +110,7 @@
   \begin{itemize}
     \footnotesize
     \item Escala linear a partir de $(0,0)$: SoA vence AoS nos \textbf{15 cenários} sem sobreposição de ICs; \textit{Spatial Hash} SoA cresce quase plano enquanto AoS dispara após $N = 10\text{k}$.
-    \item Em $N = 100\text{k}$, o \textit{Spatial Hash} cai de $0{,}953~\mu\text{s}$ (AoS) para \textbf{$0{,}163~\mu\text{s}$} (SoA).
+    \item Em $N = 100\text{k}$ (a 2.300~MHz fixos), o \textit{Spatial Hash} cai de $1{,}942~\mu\text{s}$ (AoS) para \textbf{$0{,}340~\mu\text{s}$} (SoA).
   \end{itemize}
 \end{frame}
 
@@ -123,7 +122,7 @@
   \begin{itemize}
     \footnotesize
     \item \textbf{Speedup-Test (Touati et al.):} significativo em \textbf{15/15 cenários} (média e mediana, $\alpha = 0{,}05$; $P[\text{AoS} > \text{SoA}] = 1{,}00$ em 14/15).
-    \item \textbf{Média Geométrica (Fleming \& Wallace):} \textit{Spatial Hash} \textbf{$1{,}86\times$} (pico \textbf{$5{,}85\times$} em 100k), \textit{BVH} \textbf{$1{,}79\times$} ($2{,}33\times$) e \textit{QuadTree} \textbf{$1{,}54\times$} ($2{,}19\times$).
+    \item \textbf{Média Geométrica (Fleming \& Wallace):} \textit{Spatial Hash} \textbf{$1{,}86\times$} (pico \textbf{$5{,}72\times$} em 100k), \textit{BVH} \textbf{$1{,}78\times$} ($2{,}30\times$) e \textit{QuadTree} \textbf{$1{,}52\times$} ($2{,}07\times$).
   \end{itemize}
 \end{frame}
 
@@ -134,8 +133,8 @@
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item Em $N = 100\text{k}$, SoA reduz quase pela metade as \textbf{faltas L1d por consulta} ($63{,}3 \rightarrow 35{,}3$ no \textit{Spatial Hash}) e derruba \textbf{instruções/consulta em $5{,}3\times$} ($9.629 \rightarrow 1.816$) via AVX2.
-    \item \textbf{Armadilha do MPKI:} o MPKI de L1d \emph{sobe} no SoA ($6{,}6 \rightarrow 19{,}4$) só porque o denominador (instruções) encolheu; normalizar por consulta evita leitura errada (\textbf{$H_3$}).
+    \item Em $N = 100\text{k}$, SoA reduz fortemente as \textbf{faltas L1d por consulta} ($61{,}0 \rightarrow 35{,}3$ no \textit{Spatial Hash}) e derruba \textbf{instruções/consulta em $5{,}3\times$} ($9.629 \rightarrow 1.816$) via AVX2.
+    \item \textbf{Armadilha do MPKI:} o MPKI de L1d \emph{sobe} no SoA ($6{,}3 \rightarrow 19{,}5$) só porque o denominador (instruções) encolheu; normalizar por consulta evita leitura errada (\textbf{$H_3$}).
   \end{itemize}
 \end{frame}
 
@@ -146,8 +145,8 @@
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item Gráfico de pontos e segmentos com as 31 observações reais (sem barras \textit{dynamite}): \textbf{\textit{Spatial Hash} SoA} fecha o quadro completo em \textbf{1,58~ms} (<10\% dos 16,67~ms).
-    \item \textbf{\textit{BVH} AoS} estoura 60~FPS (\textbf{17,83~ms}), dominada pelos 12,96~ms de reconstrução; na \textit{QuadTree}, o SoA derruba o quadro de 14,45~ms para \textbf{8,62~ms}.
+    \item Pontos e segmentos com as 31 observações reais (sem barras \textit{dynamite}): apenas \textbf{\textit{Spatial Hash} SoA} (\textbf{3,24~ms}) e AoS (13,36~ms) cabem nos 16,67~ms a 2.300~MHz.
+    \item \textbf{\textit{QuadTree}} (17,65--26,39~ms) e \textbf{\textit{BVH}} (27,44--36,00~ms) estouram 60~FPS pelo custo de reconstrução do zero por quadro (até 26,11~ms na BVH AoS).
   \end{itemize}
 \end{frame}
 
@@ -158,8 +157,8 @@
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item \textbf{Layout (9,13\%)} quase empata com \textbf{Estrutura (9,68\%)}; somando interações, memória passa de 14\%, com erro residual de apenas \textbf{0,09\%} ($R^2_{\text{aj}} = 0{,}9991$ em \texttt{m4}).
-    \item \textbf{Expoente $k$ ($t \approx a N^k$):} cai de $0{,}609 \rightarrow \mathbf{0{,}246}$ no \textit{Spatial Hash}, $0{,}460 \rightarrow 0{,}400$ na \textit{BVH} e $0{,}609 \rightarrow 0{,}527$ na \textit{QuadTree}. Modelo \texttt{m3} ($R^2_{\text{aj}}=0{,}976$) prediz $0{,}133~\mu\text{s}$ em $50\text{k}$ para \textit{Spatial Hash} SoA (IC $[0{,}129; 0{,}137]$, IP $[0{,}101; 0{,}176]$).
+    \item \textbf{Layout (9,10\%)} quase empata com \textbf{Estrutura (9,86\%)}; somando interações, memória passa de 14\%, com erro residual de apenas \textbf{0,05\%} ($R^2_{\text{aj}} = 0{,}9995$ em \texttt{m4}).
+    \item \textbf{Expoente $k$ ($t \approx a N^k$):} cai de $0{,}605 \rightarrow \mathbf{0{,}248}$ no \textit{Spatial Hash}, $0{,}453 \rightarrow 0{,}397$ na \textit{BVH} e $0{,}596 \rightarrow 0{,}524$ na \textit{QuadTree}. Modelo \texttt{m3} ($R^2_{\text{aj}}=0{,}978$) prediz $0{,}277~\mu\text{s}$ em $50\text{k}$ para \textit{Spatial Hash} SoA (IC $[0{,}269; 0{,}286]$, IP $[0{,}213; 0{,}361]$).
   \end{itemize}
 \end{frame}
 
@@ -171,7 +170,7 @@
   \begin{alertblock}{Limitações e Trabalhos Futuros}
     \scriptsize
     \begin{itemize}
-      \item \textbf{Clock/Turbo:} \texttt{powersave} e \texttt{no\_turbo=0} por falta de \texttt{sudo} (mitigado por randomização e auditoria de clock: mediana 4,8~GHz).
+      \item \textbf{SO desktop:} mesmo com \texttt{performance}, \texttt{no\_turbo=1} e P-core~0 fixo, interrupções de fundo geram leve assimetria (mas resíduo ANOVA ficou em 0,05\%).
       \item \textbf{Escopo:} distribuição uniforme, \textit{single-thread} e reconstrução do zero; cenas agrupadas (\textit{clustered}), paralelismo, \textit{refit} da BVH e simulação microarquitetural (\texttt{gem5}) ficam para trabalhos futuros.
     \end{itemize}
   \end{alertblock}
@@ -180,9 +179,9 @@
   \begin{exampleblock}{Conclusões e Recomendações para Motores 2D ($H_1, H_2, H_3$ confirmadas)}
     \scriptsize
     \begin{itemize}
-      \item \textbf{Cenas dinâmicas com objetos parecidos:} use \textbf{\textit{Spatial Hash} em SoA} ($0{,}163~\mu\text{s}$/consulta, \textit{build} de 0,77~ms e quadro de 1,58~ms em 100k).
-      \item \textbf{Mundo estático ou com \textit{refit}:} considere \textbf{\textit{BVH} em SoA} ($0{,}419~\mu\text{s}$/consulta), evitando reconstruir do zero por quadro.
-      \item \textbf{Regra prática:} otimize o layout dos dados quentes (\texttt{posX[]}, \texttt{posY[]}) antes de trocar a estrutura, garantindo ganhos médios de $1{,}54\times$ a $1{,}86\times$ (até $5{,}85\times$ em 100k).
+      \item \textbf{Cenas dinâmicas com objetos parecidos:} use \textbf{\textit{Spatial Hash} em SoA} ($0{,}340~\mu\text{s}$/consulta, \textit{build} de 1,54~ms e quadro de 3,24~ms em 100k).
+      \item \textbf{Mundo estático ou com \textit{refit}:} considere \textbf{\textit{BVH} em SoA} ($0{,}862~\mu\text{s}$/consulta), evitando reconstruir do zero por quadro.
+      \item \textbf{Regra prática:} otimize o layout dos dados quentes (\texttt{posX[]}, \texttt{posY[]}) antes de trocar a estrutura, garantindo ganhos médios de $1{,}52\times$ a $1{,}86\times$ (até $5{,}72\times$ em 100k).
     \end{itemize}
   \end{exampleblock}
 \end{frame}

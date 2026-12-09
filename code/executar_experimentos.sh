@@ -35,18 +35,18 @@ echo "  Metadados   : $META_TXT"
 echo "  P-core fixo : CPU $CPU_ID (via taskset)"
 echo "=================================================================="
 
-# 1. Compilacao reproduzivel
+# Compilacao reproduzivel
 echo "[1/4] Compilando benchmark.cpp com g++ -O2 -Wall -Wextra -std=c++17 -march=native..."
 g++ -O2 -Wall -Wextra -std=c++17 -march=native "$SCRIPT_DIR/benchmark.cpp" -o "$SCRIPT_DIR/benchmark"
 
-# 2. Tentativa nao-interativa de aplicar controles privilegiados (se sudo sem senha)
+# Tentativa nao-interativa de aplicar controles privilegiados (se sudo sem senha)
 if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
   sudo -n cpupower -c "$CPU_ID" frequency-set -g performance >/dev/null 2>&1 || true
   echo 1 | sudo -n tee /sys/devices/system/cpu/intel_pstate/no_turbo >/dev/null 2>&1 || true
   sudo -n sysctl -w kernel.perf_event_paranoid=-1 >/dev/null 2>&1 || true
 fi
 
-# 3. Registro automatico de metadados da plataforma (ERAD/RS 2020 Sec. 1.2.3)
+# Registro automatico de metadados da plataforma
 echo "[2/4] Registrando metadados automaticos da plataforma em $META_TXT..."
 {
   echo "=== METADADOS AUTOMATICOS DA PLATAFORMA (INICIO) ==="
@@ -78,7 +78,7 @@ echo "[2/4] Registrando metadados automaticos da plataforma em $META_TXT..."
   ldd "$SCRIPT_DIR/benchmark"
 } > "$META_TXT"
 
-# 4. Loop de execucao lendo o CSV do projeto experimental
+# Loop de execucao lendo o CSV do projeto experimental
 echo "[3/4] Executando experimento controlado (perf stat --delay=-1 --control=fifo)..."
 python3 - "$DOE_CSV" "$OUT_CSV" "$SCRIPT_DIR/benchmark" "$CPU_ID" << 'EOF'
 import csv

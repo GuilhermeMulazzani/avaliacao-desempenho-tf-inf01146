@@ -1,8 +1,6 @@
 #!/usr/bin/env Rscript
 # ==============================================================================
 # Diagrama didatico comparando AoS (Array of Structures) vs. SoA (Structure of Arrays)
-# Mostra o conceito (struct + disposicao na memoria com cores por atributo).
-# Salva em graphics/fig0_layouts_aos_soa.{pdf,png}.
 # ==============================================================================
 
 suppressPackageStartupMessages({
@@ -17,7 +15,7 @@ root_dir <- if (dir.exists(file.path(script_dir, "..", "graphics"))) normalizePa
 gfx_dir <- file.path(root_dir, "graphics")
 dir.create(gfx_dir, recursive = TRUE, showWarnings = FALSE)
 
-# Paleta Okabe-Ito por atributo (colorblind-safe, sem verde puro)
+# Paleta Okabe-Ito por atributo
 pal <- c(
   "x"    = "#0072B2",  # Azul escuro (quente - usado na consulta)
   "y"    = "#56B4E9",  # Azul claro  (quente - usado na consulta)

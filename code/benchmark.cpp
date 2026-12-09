@@ -3,7 +3,7 @@
 // Trabalho Final - Etapa 3
 // Autor: Guilherme Martins Mulazzani
 //
-// Benchmark C++17 para avaliacao de estruturas de dados espaciais 2D
+// Benchmark C++ para avaliacao de estruturas de dados espaciais 2D
 // cruzadas com layouts de memoria AoS (Array of Structures, 64B/entidade)
 // vs. SoA (Structure of Arrays, vetores paralelos contiguos).
 //
@@ -30,9 +30,7 @@
 #include <unistd.h>
 #include <vector>
 
-// -----------------------------------------------------------------------------
-// 1. Definicao de Entidades (64 bytes = 1 linha de cache no layout AoS)
-// -----------------------------------------------------------------------------
+// Definicao de Entidades (64 bytes = 1 linha de cache no layout AoS)
 struct alignas(64) EntityAoS {
     // Campos quentes (acessados na consulta espacial)
     float x;
@@ -85,9 +83,7 @@ static inline bool circleIntersectsAABB(float qx, float qy, float r2,
     return (dx * dx + dy * dy) <= r2;
 }
 
-// -----------------------------------------------------------------------------
-// 2. Controle sincronizado do Linux perf stat (--control=fifo:ctl,ack)
-// -----------------------------------------------------------------------------
+// Controle sincronizado do Linux perf stat (--control=fifo:ctl,ack)
 class PerfController {
     int ctl_fd_ = -1;
     int ack_fd_ = -1;
@@ -118,9 +114,7 @@ public:
     void disable() { send("disable\n"); }
 };
 
-// -----------------------------------------------------------------------------
-// 3. Estrutura 0: Brute-Force (Oraculo de corretude e baseline O(N))
-// -----------------------------------------------------------------------------
+// Estrutura 0: Brute-Force (Oraculo de corretude e baseline O(N))
 class BruteForceAoS {
     std::vector<EntityAoS> ents_;
 public:
@@ -160,10 +154,7 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
-// 4. Estrutura 1: QuadTree (Particionamento disjunto, maxCap=32, maxDepth=16)
-//    Topologia 100% identica entre AoS e SoA; muda apenas o layout nas folhas.
-// -----------------------------------------------------------------------------
+// Estrutura 1: QuadTree (Particionamento disjunto, maxCap=32, maxDepth=16)
 static constexpr int QT_MAX_CAP   = 32;
 static constexpr int QT_MAX_DEPTH = 16;
 
@@ -360,11 +351,7 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
-// 5. Estrutura 2: BVH Real Contigua com AABBs (Top-Down mediana no maior eixo)
-//    Nos em vetor linear contiguo; travessia iterativa em pilha fixa.
-//    Topologia de arvore 100% identica entre AoS e SoA.
-// -----------------------------------------------------------------------------
+// Estrutura 2: BVH Real Contigua com AABBs (Top-Down mediana no maior eixo)
 static constexpr int BVH_MAX_LEAF = 32;
 
 struct BVHNode {
@@ -521,10 +508,7 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
-// 6. Estrutura 3: Spatial Hash em Grade Uniforme Contigua (CSR)
-//    Mesma grade, mesmo cellSize e mesma ordem de entidades entre AoS e SoA.
-// -----------------------------------------------------------------------------
+// Estrutura 3: Spatial Hash em Grade Uniforme Contigua (CSR)
 class SpatialHashAoS {
     float cellSize_;
     float invCellSize_;
@@ -648,9 +632,7 @@ public:
     }
 };
 
-// -----------------------------------------------------------------------------
-// 7. Geracao de Workload (Uniforme vs. Clustered/Agrupado)
-// -----------------------------------------------------------------------------
+// Geracao de Workload (Uniforme vs. Clustered/Agrupado)
 static void generateWorkload(int n, int numQueries, float worldSize,
                              const std::string& distType, uint32_t seed,
                              std::vector<EntityAoS>& ents,
@@ -675,7 +657,7 @@ static void generateWorkload(int n, int numQueries, float worldSize,
             qy[i] = uni(gen);
         }
     } else if (distType == "clustered") {
-        // 8 centros de aglomeracao (simulando batalhas/grupos em um mapa de jogo)
+        // 8 centros de aglomeracao (simula batalhas/grupos em um mapa de jogo)
         constexpr int K = 8;
         std::uniform_real_distribution<float> centerDist(80.0f, worldSize - 80.0f);
         float cx[K], cy[K];
@@ -713,9 +695,7 @@ static void generateWorkload(int n, int numQueries, float worldSize,
     }
 }
 
-// -----------------------------------------------------------------------------
-// 8. Funcao Principal
-// -----------------------------------------------------------------------------
+// Funcao Principal
 int main(int argc, char* argv[]) {
     std::string estrutura = "spatial_hash"; // quadtree | bvh | spatial_hash | bruteforce
     std::string layout    = "soa";          // aos | soa
@@ -763,20 +743,20 @@ int main(int argc, char* argv[]) {
     volatile int64_t warmupSink = 0;
 
     auto runBench = [&](auto& structure, const auto& input, auto queryFn) {
-        // 1. Medicao isolada de construcao (build)
+        // Medicao isolada de construcao (build)
         auto t0 = std::chrono::steady_clock::now();
         structure.build(input);
         auto t1 = std::chrono::steady_clock::now();
         buildUs = std::chrono::duration<double, std::micro>(t1 - t0).count();
 
-        // 2. Warm-up (descartado da medicao e fora do perf)
+        // Warm-up (descartado da medicao e fora do perf)
         int64_t wMatches = 0;
         for (int i = 0; i < wu; ++i) {
             wMatches += queryFn(structure, qx[i], qy[i]);
         }
         warmupSink = wMatches;
 
-        // 3. Medicao isolada das consultas (com perf stat ativado apenas aqui!)
+        // Medicao isolada das consultas (com perf stat ativado aqui)
         perf.enable();
         auto q0 = std::chrono::steady_clock::now();
         int64_t matches = 0;
@@ -825,7 +805,7 @@ int main(int argc, char* argv[]) {
     const int64_t totalQueriesExecuted = static_cast<int64_t>(numQueries) * passes;
     const double queryLatUs = queryTotalUs / static_cast<double>(totalQueriesExecuted);
 
-    // Saida CSV limpa: build_us,query_total_us,query_lat_us,total_queries,matches
+    // Saida CSV limpa
     std::cout << std::fixed << std::setprecision(6)
               << buildUs << ","
               << queryTotalUs << ","

@@ -1,25 +1,25 @@
 === METADADOS AUTOMATICOS DA PLATAFORMA (INICIO) ===
-timestamp_inicio: 2026-12-07T09:46:55-03:00
+timestamp_inicio: 2026-12-09T18:16:14-03:00
 hostname: guizani-960XGL
-kernel: Linux guizani-960XGL 7.0.0-42-generic #42-Ubuntu SMP PREEMPT_DYNAMIC Thu Oct 15 08:06:44 UTC 2026 x86_64 GNU/Linux
-uptime_inicio:  09:46:55 up  1:12,  1 user,  load average: 0,45, 0,32, 0,29
+kernel: Linux guizani-960XGL 7.0.0-44-generic #44-Ubuntu SMP PREEMPT_DYNAMIC Fri Nov  6 02:38:04 UTC 2026 x86_64 GNU/Linux
+uptime_inicio:  18:16:14 up 39 min,  1 user,  load average: 0,20, 0,35, 0,53
 cpu_fixada: 0
 cpu_core_cpus: 0-11
 cpu_atom_cpus: 12-21
-cpu_governor_cpu0: powersave
+cpu_governor_cpu0: performance
 cpu_min_freq_khz: 400000
-cpu_max_freq_khz: 4800000
-intel_no_turbo: 0
+cpu_max_freq_khz: 2300000
+intel_no_turbo: 1
 perf_event_paranoid: -1
 compiler: g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
 perf_version: perf version 7.0.14
 binary_sha256: fff786899b071c1d22cb641ec8c073e311f6623fa16da102fa2027ab438b5785  /home/guizani/Documentos/tf-AnaDes/etapa3/code/benchmark
 doe_sha256: d4425d456f9341993fb2d2a27b2f33261534cdfab1a1bcff58528b749f009bbb  /home/guizani/Documentos/tf-AnaDes/etapa3/doe/projeto_piloto.csv
-git_commit: 23a6fcb
+git_commit: 975ba0d
 
 === MEMORIA (free -h) ===
                total       usada       livre    compart.  buff/cache  disponível
-Mem.:           30Gi       4,9Gi        19Gi       1,7Gi       6,6Gi        25Gi
+Mem.:           30Gi       5,8Gi        20Gi       1,3Gi       5,7Gi        24Gi
 Swap:          8,0Gi          0B       8,0Gi
 
 === LSCPU ===
@@ -37,8 +37,8 @@ Thread(s) per núcleo:                      2
 Núcleo(s) por soquete:                     16
 Soquete(s):                                1
 Step:                                      4
-CPU(s) MHz de escala:                      31%
-CPU MHz máx.:                              5100,0000
+CPU(s) MHz de escala:                      48%
+CPU MHz máx.:                              2300,0000
 CPU MHz mín.:                              400,0000
 BogoMIPS:                                  6144,00
 Opções:                                    fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid bus_lock_detect movdiri movdir64b fsrm md_clear serialize pconfig arch_lbr ibt flush_l1d arch_capabilities
@@ -70,13 +70,13 @@ Vulnerabilidade Tsx async abort:           Not affected
 Vulnerabilidade Vmscape:                   Mitigation; IBPB before exit to userspace
 
 === LDD BENCHMARK ===
-	linux-vdso.so.1 (0x000074dcd408b000)
-	libstdc++.so.6 => /usr/lib/x86_64-linux-gnu/libstdc++.so.6 (0x000074dcd3c00000)
-	libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x000074dcd3f2f000)
-	libgcc_s.so.1 => /usr/lib/x86_64-linux-gnu/libgcc_s.so.1 (0x000074dcd3f01000)
-	libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x000074dcd3800000)
-	/lib64/ld-linux-x86-64.so.2 (0x000074dcd408d000)
+	linux-vdso.so.1 (0x00007de7f4800000)
+	libstdc++.so.6 => /usr/lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007de7f4400000)
+	libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x00007de7f46a4000)
+	libgcc_s.so.1 => /usr/lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007de7f43d2000)
+	libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x00007de7f4000000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007de7f4802000)
 
 === FIM DA EXECUCAO ===
-timestamp_fim: 2026-12-07T09:47:00-03:00
-uptime_fim:  09:47:00 up  1:12,  1 user,  load average: 0,58, 0,35, 0,30
+timestamp_fim: 2026-12-09T18:16:24-03:00
+uptime_fim:  18:16:24 up 39 min,  1 user,  load average: 0,32, 0,37, 0,53

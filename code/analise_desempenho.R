@@ -1,4 +1,4 @@
-## ----setup, include=FALSE-----------------------------------------------------
+## -------------------- setup, include=FALSE --------------------
 knitr::opts_chunk$set(
   echo       = TRUE,
   warning    = FALSE,
@@ -22,12 +22,12 @@ filter <- dplyr::filter
 select <- dplyr::select
 lag    <- dplyr::lag
 
-# Evita gerar Rplots.pdf quando o script .R extraido (tangle) roda via Rscript no terminal
+# Evita gerar Rplots.pdf
 if (!interactive() && is.null(knitr::current_input())) {
   grDevices::pdf(NULL)
 }
 
-# Caminhos relativos (funciona rodando na raiz etapa3/ ou dentro de etapa3/notebook/)
+# Caminhos relativos
 root_dir <- if (dir.exists("data")) "." else ".."
 dir_data <- file.path(root_dir, "data")
 dir_doe  <- file.path(root_dir, "doe")
@@ -36,14 +36,14 @@ dir_gfx  <- file.path(root_dir, "graphics")
 dir.create(dir_proc, recursive = TRUE, showWarnings = FALSE)
 dir.create(dir_gfx,  recursive = TRUE, showWarnings = FALSE)
 
-# Paleta colorblind-safe Okabe-Ito sem verde puro (legivel em tela, projetor e P&B)
+# Paleta colorblind-safe Okabe-Ito sem verde puro 
 paleta_layout <- c(
   "AoS" = "#D55E00",  # Vermelho-laranja
   "SoA" = "#0072B2"   # Azul profundo
 )
 formas_layout <- c(
-  "AoS" = 17,         # Triangulo solido (legivel em P&B)
-  "SoA" = 16          # Circulo solido   (legivel em P&B)
+  "AoS" = 17,         # Triangulo solido 
+  "SoA" = 16          # Circulo solido   
 )
 
 paleta_estrutura <- c(
@@ -57,13 +57,13 @@ formas_estrutura <- c(
   "QuadTree"     = 17
 )
 
-theme_artigo <- function(base_size = 11) {
+theme_artigo <- function(base_size = 10) {
   theme_bw(base_size = base_size, base_family = "sans") %+replace%
     theme(
-      plot.title       = element_text(size = base_size + 1.5, face = "bold", hjust = 0, margin = margin(b = 4)),
-      plot.subtitle    = element_text(size = base_size - 0.5, color = "grey30", hjust = 0, margin = margin(b = 8)),
+      plot.title       = element_text(size = base_size + 0.5, face = "bold", hjust = 0, margin = margin(b = 5)),
+      plot.subtitle    = element_text(size = base_size - 1, color = "grey35", hjust = 0, margin = margin(b = 6)),
       plot.title.position = "plot",
-      axis.title       = element_text(size = base_size, face = "bold"),
+      axis.title       = element_text(size = base_size - 0.3, face = "bold"),
       axis.text        = element_text(size = base_size - 1, color = "black"),
       legend.title     = element_text(size = base_size - 0.5, face = "bold"),
       legend.text      = element_text(size = base_size - 0.5),
@@ -81,7 +81,7 @@ salvar_fig <- function(plot_obj, nome_base, width = 7.5, height = 4.4) {
 }
 
 
-## ----metadados----------------------------------------------------------------
+## ------------------------ metadados ------------------------
 meta_path <- file.path(dir_data, "experimento_raw_metadata.txt")
 if (file.exists(meta_path)) {
   meta_lines <- readLines(meta_path)
@@ -91,7 +91,7 @@ if (file.exists(meta_path)) {
 }
 
 
-## ----carga-dados--------------------------------------------------------------
+## ------------------------ carga-dados ------------------------
 formatar_fatores <- function(df) {
   df %>%
     mutate(
@@ -132,18 +132,18 @@ df_exp    <- read_csv(file.path(dir_data, "experimento_raw.csv"), show_col_types
 
 auditar <- function(df, nome) {
   mcheck <- df %>%
-    group_by(densidade, dist, raio, replicacao) %>%
+    group_by(layout, densidade, dist, raio, replicacao) %>%
     summarise(n_uniq_matches = n_distinct(matches), .groups = "drop")
 
   tibble(
-    Conjunto                 = nome,
-    Execucoes                = nrow(df),
-    Perf_Enabled_Min_Pct     = min(df$perf_enabled_pct),
-    Zeros_Instructions       = sum(df$instructions == 0),
-    Zeros_L1d_Misses         = sum(df$l1d_misses == 0),
-    Divergencias_Matches     = sum(mcheck$n_uniq_matches > 1),
-    Freq_Mediana_MHz         = round(median(df$cpu_freq_khz) / 1000, 1),
-    Pct_Runs_Acima_4500MHz   = round(100 * mean(df$cpu_freq_khz >= 4500000), 2)
+    Conjunto                      = nome,
+    Execucoes                     = nrow(df),
+    Perf_Enabled_Min_Pct          = min(df$perf_enabled_pct),
+    Zeros_Instructions            = sum(df$instructions == 0),
+    Zeros_L1d_Misses              = sum(df$l1d_misses == 0),
+    Divergencias_Entre_Estruturas = sum(mcheck$n_uniq_matches > 1),
+    Freq_Mediana_MHz              = round(median(df$cpu_freq_khz) / 1000, 1),
+    Pct_Runs_Em_2300MHz           = round(100 * mean(df$cpu_freq_khz >= 2250000), 2)
   )
 }
 
@@ -154,7 +154,8 @@ tab_auditoria <- bind_rows(
 kable(tab_auditoria, caption = "Auditoria de integridade, corretude e qualidade do perf stat nos logs brutos.")
 
 
-## ----piloto-dimensionamento---------------------------------------------------
+
+## -------------------- piloto-dimensionamento --------------------
 res_piloto <- df_piloto %>%
   group_by(estrutura, layout, densidade) %>%
   summarise(
@@ -176,7 +177,8 @@ kable(res_piloto %>% arrange(desc(n_req_5pct)) %>% head(10),
       caption = "Top 10 cenarios de maior variabilidade no Piloto e numero de replicas requeridas (precisao +-5%, IC 95%).")
 
 
-## ----funcao-4plot-------------------------------------------------------------
+
+## -------------------- funcao-4plot ----------------------------
 gerar_4plot <- function(vetor_x, ordem, titulo_geral) {
   d <- tibble(ordem = ordem, val = vetor_x) %>% arrange(ordem)
   d_lag <- tibble(x_i = d$val[-nrow(d)], x_next = d$val[-1])
@@ -213,7 +215,8 @@ gerar_4plot <- function(vetor_x, ordem, titulo_geral) {
 }
 
 
-## ----4plot-piloto, fig.height=5.8---------------------------------------------
+
+## -------------------- 4plot-piloto ----------------------------
 piloto_z <- df_piloto %>%
   group_by(estrutura, layout, densidade) %>%
   mutate(z_lat = (query_lat_us - mean(query_lat_us)) / sd(query_lat_us)) %>%
@@ -223,7 +226,8 @@ gerar_4plot(piloto_z$z_lat, piloto_z$ordem_execucao,
             "4-Plot (NIST): Estudo Piloto (resíduos intra-tratamento padronizados)")
 
 
-## ----4plot-experimento, fig.height=5.8----------------------------------------
+
+## -------------------- 4plot-experimento ----------------------------
 exp_z <- df_exp %>%
   group_by(estrutura, layout, densidade) %>%
   mutate(z_lat = (query_lat_us - mean(query_lat_us)) / sd(query_lat_us)) %>%
@@ -233,7 +237,9 @@ gerar_4plot(exp_z$z_lat, exp_z$ordem_execucao,
             "4-Plot (NIST): Experimento Fatorial (930 execuções aleatorizadas, z-score intra-tratamento)")
 
 
-## ----freq-experimento, fig.height=3.4-----------------------------------------
+
+## -------------------- freq-experimento ----------------------------
+## -------------------- freq-experimento, fig.height=3.4 --------------------
 ggplot(df_exp, aes(x = ordem_execucao, y = cpu_freq_khz / 1000)) +
   geom_point(alpha = 0.55, size = 1.0, color = "#0072B2") +
   labs(title = "Monitoramento da Frequência Instantânea do P-core 0",
@@ -242,13 +248,14 @@ ggplot(df_exp, aes(x = ordem_execucao, y = cpu_freq_khz / 1000)) +
   theme_artigo(base_size = 10)
 
 
-## ----4plot-individual, fig.height=5.8-----------------------------------------
+## -------------------- 4plot-individual, fig.height=5.8 --------------------
 sub_sh <- df_exp %>% filter(estrutura == "Spatial Hash", layout == "SoA", densidade == 100000)
 gerar_4plot(sub_sh$query_lat_us, sub_sh$ordem_execucao,
             "4-Plot Individual: Spatial Hash (SoA), N = 100.000 (n = 31)")
 
 
-## ----resumo-experimento-------------------------------------------------------
+
+## ------------------------ resumo-experimento --------------------
 res_exp <- df_exp %>%
   group_by(estrutura, layout, densidade) %>%
   summarise(
@@ -284,9 +291,9 @@ kable(
 )
 
 
-## ----speedup-test-experimento-------------------------------------------------
+## -------------------- speedup-test-experimento --------------------
 executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
-  # 1. Protocolo da Media (Touati et al., 2013)
+  # Protocolo da Media
   p_shap_x <- shapiro.test(x_aos)$p.value
   p_shap_y <- shapiro.test(y_soa)$p.value
   ambos_normais <- (p_shap_x > alpha) && (p_shap_y > alpha)
@@ -295,12 +302,12 @@ executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
   var_igual <- (p_var > alpha)
   tt_unpaired <- t.test(x_aos, y_soa, alternative = "greater", var.equal = var_igual)
 
-  # 2. Protocolo da Mediana e P[X > Y] > 1/2 (Touati et al., 2013)
+  # Protocolo da Mediana e P[X > Y] > 1/2
   p_ks <- suppressWarnings(ks.test(x_aos - median(x_aos), y_soa - median(y_soa))$p.value)
   wt <- suppressWarnings(wilcox.test(x_aos, y_soa, alternative = "greater"))
   prob_x_gt_y <- mean(outer(x_aos, y_soa, ">"))
 
-  # 3. Blocking pareado multiplicativo: log(AoS / SoA)
+  # Blocking pareado multiplicativo: log(AoS / SoA)
   log_ratio <- log(x_aos / y_soa)
   tt_paired <- t.test(log_ratio, conf.level = 1 - alpha)
   sp_geom   <- exp(mean(log_ratio))
@@ -343,7 +350,7 @@ kable(
   caption = "Speedup puro de Layout (AoS / SoA) por Estrutura e Densidade (Blocking pareado e Speedup-Test, alpha = 0.05)."
 )
 
-# Media Geometrica global por estrutura (Fleming & Wallace, 1986)
+# Media Geometrica global por estrutura
 tab_gmean <- tab_speedup %>%
   group_by(estrutura) %>%
   summarise(
@@ -359,7 +366,7 @@ kable(tab_gmean, digits = 3,
       caption = "Resumo agregado do ganho de Layout (AoS -> SoA) via Média Geométrica (Fleming & Wallace, 1986) e limites [mín, máx].")
 
 
-## ----modelos-lineares---------------------------------------------------------
+## -------------------- modelos-lineares --------------------
 m1 <- lm(log(query_lat_us) ~ estrutura + layout + log(densidade), data = df_exp)
 m2 <- lm(log(query_lat_us) ~ (estrutura + layout + log(densidade))^2, data = df_exp)
 m3 <- lm(log(query_lat_us) ~ estrutura * layout * log(densidade), data = df_exp)
@@ -381,7 +388,8 @@ cat("\n=== Teste F entre modelos aninhados ===\n")
 print(anova(m1, m2, m3, m4))
 
 
-## ----alocacao-variacao--------------------------------------------------------
+
+## -------------------- alocação-variacao --------------------
 anova_m4 <- anova(m4) %>%
   rownames_to_column("Termo") %>%
   as_tibble() %>%
@@ -393,7 +401,8 @@ kable(anova_m4, digits = 4,
       caption = "Alocação de variação (ANOVA) de log(latência) no Experimento Fatorial 3 x 2 x 5.")
 
 
-## ----expoentes-complexidade---------------------------------------------------
+
+## -------------------- expoentes-complexidade --------------------
 tab_expoentes <- df_exp %>%
   group_by(estrutura, layout) %>%
   group_modify(~ {
@@ -414,7 +423,8 @@ kable(tab_expoentes, digits = 4,
       caption = "Expoente empírico de escalabilidade k (t ~ a * N^k) por Estrutura e Layout com IC 95%.")
 
 
-## ----diagnostico-residuos, fig.height=6.2-------------------------------------
+
+## -------------------- diagnostico-residuos, fig.height=6.2---------------------
 diag_plot <- function(mod, ordem, titulo) {
   dd <- tibble(
     fitted  = fitted(mod),
@@ -458,7 +468,7 @@ diag_plot(m3, df_exp$ordem_execucao, "Diagnóstico de Resíduos: Modelo Contínu
 diag_plot(m4, df_exp$ordem_execucao, "Diagnóstico de Resíduos: Modelo Fatorial Saturado (m4: estrutura * layout * factor(N))")
 
 
-## ----predicao-n50k------------------------------------------------------------
+## -------------------- predicao-n50k --------------------
 novos <- expand_grid(
   estrutura = factor(c("Spatial Hash", "BVH", "QuadTree"), levels = levels(df_exp$estrutura)),
   layout    = factor(c("AoS", "SoA"), levels = levels(df_exp$layout)),
@@ -476,7 +486,7 @@ kable(tab_pred, digits = 4,
       caption = "Predição de latência (µs) em N = 50.000 via modelo m3: IC 95% da média geométrica vs. Intervalo de Predição 95% de uma nova execução.")
 
 
-## ----fig1-escalabilidade, fig.width=8.4, fig.height=4.0-----------------------
+## -------------------- fig1-escalabilidade, fig.width=8.4, fig.height=4.0 --------------------
 p_fig1 <- ggplot() +
   geom_jitter(
     data = df_exp,
@@ -506,30 +516,30 @@ p_fig1 <- ggplot() +
     expand = expansion(mult = c(0.02, 0.03))
   ) +
   scale_y_continuous(
-    limits = c(0, 1.52),
-    breaks = seq(0, 1.6, by = 0.4),
-    expand = expansion(mult = c(0, 0.03)),
+    limits = c(0, NA),
+    breaks = seq(0, 3.0, by = 0.5),
+    expand = expansion(mult = c(0, 0.08)),
     labels = label_number(accuracy = 0.1, decimal.mark = ",")
   ) +
   scale_color_manual(values = paleta_layout) +
   scale_shape_manual(values = formas_layout) +
   scale_linetype_manual(values = c("AoS" = "dashed", "SoA" = "solid")) +
   labs(
-    title    = "Latência de Consulta por Estrutura Espacial e Layout de Memória",
-    subtitle = "Fatorial cruzado 3 × 2 × 5 (Raio = 25, Uniforme, n = 31 réplicas); escala linear a partir de (0, 0) com pontos brutos + IC 95%",
+    title    = "Latência média de consulta por estrutura e layout (n = 31, IC 95%)",
     x        = "Densidade de Entidades (N)",
     y        = expression(paste("Latência média por consulta (", mu, "s)")),
-    color    = "Layout de Memória:",
-    shape    = "Layout de Memória:",
-    linetype = "Layout de Memória:"
+    color    = "Layout:",
+    shape    = "Layout:",
+    linetype = "Layout:"
   ) +
-  theme_artigo(10.5)
+  theme_artigo(9.5)
 
 print(p_fig1)
-salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.4, height = 4.0)
+salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.4, height = 3.8)
 
 
-## ----fig2-speedup-layout, fig.width=7.6, fig.height=4.2-----------------------
+
+## -------------------- fig2-speedup-layout, fig.width=7.6, fig.height=4.2 --------------------
 # Anotacoes das medias geometricas por estrutura
 ann_gmean <- tab_gmean %>%
   mutate(lbl = sprintf("%s (MG = %s)", estrutura, gsub("\\.", ",", sprintf("%.2fx", speedup_geom_global))))
@@ -543,11 +553,11 @@ shp_lbl <- setNames(formas_estrutura[as.character(ann_gmean$estrutura)], ann_gme
 
 p_fig2 <- ggplot(tab_sp_plot, aes(x = densidade, y = sp_paired_geom, color = estrutura_lbl, shape = estrutura_lbl)) +
   geom_hline(yintercept = 1.0, linetype = "dotted", color = "grey35", linewidth = 0.75) +
-  annotate("text", x = 99000, y = 0.72, label = "Linha de referência: 1,0x (sem ganho)",
-           color = "grey35", size = 3.0, hjust = 1) +
+  annotate("text", x = 99000, y = 0.72, label = "Referência: 1,0x (sem ganho)",
+           color = "grey35", size = 2.9, hjust = 1) +
   geom_line(linewidth = 0.95) +
   geom_errorbar(aes(ymin = sp_ci95_low, ymax = sp_ci95_high), width = 2600, linewidth = 0.65) +
-  geom_point(size = 2.8) +
+  geom_point(size = 2.7) +
   scale_x_continuous(
     limits = c(0, 105000),
     breaks = c(0, 25000, 50000, 75000, 100000),
@@ -555,7 +565,7 @@ p_fig2 <- ggplot(tab_sp_plot, aes(x = densidade, y = sp_paired_geom, color = est
     expand = expansion(mult = c(0.01, 0.03))
   ) +
   scale_y_continuous(
-    limits = c(0, 6.4),
+    limits = c(0, 6.2),
     breaks = seq(0, 6, by = 1),
     labels = function(x) paste0(x, "x"),
     expand = expansion(mult = c(0, 0.03))
@@ -563,21 +573,21 @@ p_fig2 <- ggplot(tab_sp_plot, aes(x = densidade, y = sp_paired_geom, color = est
   scale_color_manual(values = pal_lbl) +
   scale_shape_manual(values = shp_lbl) +
   labs(
-    title    = "Ganho Isolado do Layout SoA sobre AoS (Blocking Pareado por Instância)",
-    subtitle = "Razão geométrica pareada com IC 95% em escala linear a partir de (0, 0); MG = Média Geométrica",
+    title    = "Speedup pareado do layout SoA sobre AoS (IC 95%, MG = Média Geométrica)",
     x        = "Densidade de Entidades (N)",
-    y        = "Speedup puro do Layout (AoS / SoA)",
+    y        = "Speedup do Layout (AoS / SoA)",
     color    = "Estrutura:",
     shape    = "Estrutura:"
   ) +
-  theme_artigo(10.5) +
+  theme_artigo(9.5) +
   guides(color = guide_legend(nrow = 1))
 
 print(p_fig2)
-salvar_fig(p_fig2, "fig2_speedup_layout", width = 7.6, height = 4.2)
+salvar_fig(p_fig2, "fig2_speedup_layout", width = 7.6, height = 4.0)
 
 
-## ----fig3-hardware, fig.width=8.4, fig.height=5.6-----------------------------
+
+## -------------------- fig3-hardware, fig.width=8.4, fig.height=5.6 -----------------------------
 p3_l1 <- ggplot(res_exp, aes(x = densidade, y = l1m_q_mean, color = layout, shape = layout, linetype = layout)) +
   geom_line(linewidth = 0.85) +
   geom_errorbar(aes(ymin = pmax(0, l1m_q_mean - l1m_q_ci95), ymax = l1m_q_mean + l1m_q_ci95),
@@ -599,12 +609,12 @@ p3_l1 <- ggplot(res_exp, aes(x = densidade, y = l1m_q_mean, color = layout, shap
   scale_shape_manual(values = formas_layout) +
   scale_linetype_manual(values = c("AoS" = "dashed", "SoA" = "solid")) +
   labs(
-    title = "(a) Faltas Absolutas na Cache L1d por Consulta (perf stat)",
+    title = "(a) Faltas na cache L1d por consulta (perf stat)",
     x     = "Densidade (N)",
     y     = "L1d misses / consulta",
     color = "Layout:", shape = "Layout:", linetype = "Layout:"
   ) +
-  theme_artigo(9.8)
+  theme_artigo(9.5)
 
 p3_ins <- ggplot(res_exp, aes(x = densidade, y = ins_q_mean, color = layout, shape = layout, linetype = layout)) +
   geom_line(linewidth = 0.85) +
@@ -625,20 +635,21 @@ p3_ins <- ggplot(res_exp, aes(x = densidade, y = ins_q_mean, color = layout, sha
   scale_shape_manual(values = formas_layout) +
   scale_linetype_manual(values = c("AoS" = "dashed", "SoA" = "solid")) +
   labs(
-    title = "(b) Instruções Executadas por Consulta (efeito AVX2/SIMD)",
+    title = "(b) Instruções executadas por consulta (efeito AVX2)",
     x     = "Densidade (N)",
     y     = "Instruções / consulta",
     color = "Layout:", shape = "Layout:", linetype = "Layout:"
   ) +
-  theme_artigo(9.8)
+  theme_artigo(9.5)
 
 p_fig3 <- (p3_l1 + theme(legend.position = "none")) / (p3_ins + theme(legend.position = "bottom"))
 
 print(p_fig3)
-salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.4, height = 5.6)
+salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.4, height = 5.4)
 
 
-## ----fig4-build-vs-query, fig.width=7.8, fig.height=4.3-----------------------
+
+## -------------------- fig4-build-vs-query, fig.width=7.8, fig.height=4.3 --------------------
 df_frame100k_raw <- df_exp %>%
   filter(densidade == 100000) %>%
   mutate(
@@ -692,7 +703,7 @@ p_fig4 <- ggplot() +
     aes(x = build_mean, xend = total_mean, y = cenario, yend = cenario),
     color = "#0072B2", linewidth = 2.0
   ) +
-  # IC 95% e medias com formas distintas (legivel em P&B)
+  # IC 95% e medias com formas distintas
   geom_errorbar(
     data = df_pts_f4,
     aes(y = cenario, xmin = pmax(0, valor - ci95), xmax = valor + ci95, color = Etapa),
@@ -704,13 +715,15 @@ p_fig4 <- ggplot() +
     size = 3.2
   ) +
   geom_vline(xintercept = 16.67, linetype = "dashed", color = "#D55E00", linewidth = 0.8) +
-  annotate("text", x = 16.35, y = "Spatial Hash (SoA)", label = "Orçamento 60 FPS\n(16,67 ms)",
-           color = "#D55E00", fontface = "bold", size = 3.1, hjust = 1, vjust = 0.5) +
+  annotate("text", x = 17.4, y = "Spatial Hash (SoA)", label = "Orçamento 60 FPS (16,67 ms)",
+           color = "#D55E00", fontface = "bold", size = 3.0, hjust = 0, vjust = 0.5) +
   geom_text(
     data = df_frame100k,
-    aes(x = total_mean, y = cenario,
+    aes(x = ifelse(abs(total_mean - 16.67) < 2.2, 17.4, total_mean),
+        y = cenario,
+        hjust = ifelse(abs(total_mean - 16.67) < 2.2, 0, 0.5),
         label = gsub("\\.", ",", sprintf("%.2f ms", total_mean))),
-    vjust = -1.05, hjust = 0.5, size = 3.05, fontface = "bold", color = "grey15"
+    vjust = -1.05, size = 2.95, fontface = "bold", color = "grey15"
   ) +
   scale_color_manual(values = c(
     "Apenas Build" = "#56B4E9",
@@ -720,23 +733,23 @@ p_fig4 <- ggplot() +
     "Apenas Build" = 15,
     "Quadro total (Build + 5.000 consultas)" = 16
   )) +
-  scale_x_continuous(limits = c(0, 20.5), expand = expansion(mult = c(0, 0.02))) +
+  scale_x_continuous(limits = c(0, 40.5), breaks = seq(0, 40, by = 5), expand = expansion(mult = c(0, 0.02))) +
   scale_y_discrete(expand = expansion(add = c(0.55, 0.75))) +
   labs(
-    title    = "Decomposição de Custo por Quadro em N = 100.000 (Build vs. 5.000 Consultas)",
-    subtitle = "Gráfico de pontos e segmentos (n = 31 observações brutas + média e IC 95%), ordenado do melhor ao pior",
+    title    = "Custo por quadro em N = 100.000: Build vs. 5.000 consultas (n = 31, IC 95%)",
     x        = "Tempo por quadro (ms)",
     y        = NULL,
     color    = "Etapa:",
     shape    = "Etapa:"
   ) +
-  theme_artigo(10.5)
+  theme_artigo(9.5)
 
 print(p_fig4)
-salvar_fig(p_fig4, "fig4_build_vs_query", width = 7.8, height = 4.3)
+salvar_fig(p_fig4, "fig4_build_vs_query", width = 7.8, height = 4.0)
 
 
-## ----fig5-anova, fig.width=7.6, fig.height=3.9--------------------------------
+
+## -------------------- fig5-anova, fig.width=7.6, fig.height=3.9 --------------------
 nomes_bonitos <- c(
   "factor(densidade)"                    = "Densidade (N)",
   "estrutura"                            = "Estrutura Espacial",
@@ -757,20 +770,19 @@ anova_plot <- anova_m4 %>%
 
 p_fig5 <- ggplot(anova_plot, aes(x = Pct_Variacao, y = Termo_lbl)) +
   geom_segment(aes(x = 0, xend = Pct_Variacao, y = Termo_lbl, yend = Termo_lbl),
-               color = "#0072B2", linewidth = 0.9) +
-  geom_point(color = "#0072B2", size = 3.4) +
-  geom_text(aes(label = lbl_pct), hjust = -0.22, size = 3.2, fontface = "bold", color = "grey15") +
+               color = "#0072B2", linewidth = 0.85) +
+  geom_point(color = "#0072B2", size = 3.2) +
+  geom_text(aes(label = lbl_pct), hjust = -0.22, size = 3.0, fontface = "bold", color = "grey15") +
   scale_x_continuous(limits = c(0, max(anova_plot$Pct_Variacao) * 1.18),
                      expand = expansion(mult = c(0, 0.02)),
                      labels = function(x) paste0(x, "%")) +
   labs(
-    title    = "Alocação de Variação de log(Latência) — Fatorial 3 × 2 × 5",
-    subtitle = "Gráfico de pontos de Cleveland: percentual da Soma de Quadrados Total explicada (ANOVA)",
+    title    = "Alocação de variação de log(Latência) pela ANOVA (fatorial 3 × 2 × 5)",
     x        = "Fração da variação total explicada (%)",
     y        = NULL
   ) +
-  theme_artigo(10.5)
+  theme_artigo(9.5)
 
 print(p_fig5)
-salvar_fig(p_fig5, "fig5_anova_variacao", width = 7.6, height = 3.9)
+salvar_fig(p_fig5, "fig5_anova_variacao", width = 7.6, height = 3.7)
 
