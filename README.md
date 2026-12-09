@@ -1,16 +1,16 @@
-# INF01146 — Avaliação de Desempenho de Sistemas Computacionais (Etapa 3 — Final)
+# INF01146: Avaliação de Desempenho de Sistemas Computacionais (Etapa 3)
 
 **Aluno:** Guilherme Martins Mulazzani  
 **Professor:** Lucas Mello Schnorr  
-**Instituição:** Instituto de Informática — UFRGS
+**Instituição:** Instituto de Informática, UFRGS
 
 ---
 
 ## Visão Geral
 
-Este repositório centraliza integralmente os artefatos reprodutíveis do Trabalho Final de INF01146: **Análise do Impacto da Localidade de Cache e do Layout de Memória (AoS vs. SoA) no Desempenho de Estruturas de Dados Espaciais 2D em C++ para Motores de Jogos**.
+Este repositório reúne todos os arquivos reprodutíveis do Trabalho Final de INF01146: **Impacto da Localidade de Cache e do Layout de Memória (AoS vs. SoA) no Desempenho de Estruturas Espaciais 2D em C++**.
 
-O estudo segue rigorosamente o fluxo metodológico da disciplina (Jain, SMPE, ERAD/RS 2020 e DSBOX):
+O projeto segue o fluxo experimental da disciplina (Jain, SMPE, ERAD/RS 2020 e tidyverse):
 
 1. **1º Projeto Experimental (`code/gerar_doe.R` $\rightarrow$ `doe/*.csv`):**
    - **Piloto:** fatorial completo cruzado $3 \times 2 \times 5 \times 10 = 300$ execuções aleatorizadas para dimensionar $n$ (Jain, Cap. 13).
@@ -59,7 +59,7 @@ etapa3/
 
 ---
 
-## Como Reproduzir Integralmente
+## Como Reproduzir
 
 ### 1. Validar Corretude do Benchmark
 ```bash
@@ -105,7 +105,7 @@ sudo apt install texlive-latex-recommended texlive-latex-extra texlive-fonts-ext
 cd report && pdflatex relatorio_final.tex && bibtex relatorio_final && pdflatex relatorio_final.tex && pdflatex relatorio_final.tex && cd ..
 ```
 
-### 6. Empacotar Entrega no Formato `.tgz` (Seção 6 de `Projeto.pdf`)
+### 6. Empacotar Entrega no Formato `.tgz`
 ```bash
 tar -czvf entrega_etapa3_guilhermeMulazzani.tgz etapa3/
 ```

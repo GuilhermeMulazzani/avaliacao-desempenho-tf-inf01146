@@ -17,7 +17,7 @@ suppressPackageStartupMessages({
   library(broom)
 })
 
-# Resolucao explicita de conflitos de namespace (DSBOX Unit 2)
+# Resolucao explicita de conflitos de namespace
 filter <- dplyr::filter
 select <- dplyr::select
 lag    <- dplyr::lag
@@ -27,7 +27,7 @@ if (!interactive() && is.null(knitr::current_input())) {
   grDevices::pdf(NULL)
 }
 
-# Caminhos relativos robustos (funciona rodando na raiz etapa3/ ou dentro de etapa3/notebook/)
+# Caminhos relativos (funciona rodando na raiz etapa3/ ou dentro de etapa3/notebook/)
 root_dir <- if (dir.exists("data")) "." else ".."
 dir_data <- file.path(root_dir, "data")
 dir_doe  <- file.path(root_dir, "doe")
@@ -36,7 +36,7 @@ dir_gfx  <- file.path(root_dir, "graphics")
 dir.create(dir_proc, recursive = TRUE, showWarnings = FALSE)
 dir.create(dir_gfx,  recursive = TRUE, showWarnings = FALSE)
 
-# Paleta colorblind-safe Okabe-Ito sem verde puro (Checklist Tableau / ERAD 2020)
+# Paleta colorblind-safe Okabe-Ito sem verde puro (legivel em tela, projetor e P&B)
 paleta_layout <- c(
   "AoS" = "#D55E00",  # Vermelho-laranja
   "SoA" = "#0072B2"   # Azul profundo
@@ -166,9 +166,9 @@ res_piloto <- df_piloto %>%
     .groups    = "drop"
   )
 
-cat(sprintf("Piloto — CV%%: mediana = %.2f%%, max = %.2f%%\n",
+cat(sprintf("Piloto | CV%%: mediana = %.2f%%, max = %.2f%%\n",
             median(res_piloto$cv_pct), max(res_piloto$cv_pct)))
-cat(sprintf("Piloto — n requerido (±5%%, IC 95%%): mediana = %d, p90 = %.1f, max = %d\n",
+cat(sprintf("Piloto | n requerido (±5%%, IC 95%%): mediana = %d, p90 = %.1f, max = %d\n",
             median(res_piloto$n_req_5pct), quantile(res_piloto$n_req_5pct, 0.90), max(res_piloto$n_req_5pct)))
 
 kable(res_piloto %>% arrange(desc(n_req_5pct)) %>% head(10),
@@ -220,7 +220,7 @@ piloto_z <- df_piloto %>%
   ungroup()
 
 gerar_4plot(piloto_z$z_lat, piloto_z$ordem_execucao,
-            "4-Plot (NIST) — Estudo Piloto (resíduos intra-tratamento padronizados)")
+            "4-Plot (NIST): Estudo Piloto (resíduos intra-tratamento padronizados)")
 
 
 ## ----4plot-experimento, fig.height=5.8----------------------------------------
@@ -230,7 +230,7 @@ exp_z <- df_exp %>%
   ungroup()
 
 gerar_4plot(exp_z$z_lat, exp_z$ordem_execucao,
-            "4-Plot (NIST) — Experimento Fatorial (930 execuções aleatorizadas, z-score intra-tratamento)")
+            "4-Plot (NIST): Experimento Fatorial (930 execuções aleatorizadas, z-score intra-tratamento)")
 
 
 ## ----freq-experimento, fig.height=3.4-----------------------------------------
@@ -245,7 +245,7 @@ ggplot(df_exp, aes(x = ordem_execucao, y = cpu_freq_khz / 1000)) +
 ## ----4plot-individual, fig.height=5.8-----------------------------------------
 sub_sh <- df_exp %>% filter(estrutura == "Spatial Hash", layout == "SoA", densidade == 100000)
 gerar_4plot(sub_sh$query_lat_us, sub_sh$ordem_execucao,
-            "4-Plot Individual — Spatial Hash (SoA), N = 100.000 (n = 31)")
+            "4-Plot Individual: Spatial Hash (SoA), N = 100.000 (n = 31)")
 
 
 ## ----resumo-experimento-------------------------------------------------------
@@ -286,7 +286,7 @@ kable(
 
 ## ----speedup-test-experimento-------------------------------------------------
 executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
-  # 1. Protocolo da Media (Fig. 1 Touati et al., 2012)
+  # 1. Protocolo da Media (Touati et al., 2013)
   p_shap_x <- shapiro.test(x_aos)$p.value
   p_shap_y <- shapiro.test(y_soa)$p.value
   ambos_normais <- (p_shap_x > alpha) && (p_shap_y > alpha)
@@ -295,12 +295,12 @@ executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
   var_igual <- (p_var > alpha)
   tt_unpaired <- t.test(x_aos, y_soa, alternative = "greater", var.equal = var_igual)
 
-  # 2. Protocolo da Mediana e P[X > Y] > 1/2 (Fig. 2 Touati et al., 2012)
+  # 2. Protocolo da Mediana e P[X > Y] > 1/2 (Touati et al., 2013)
   p_ks <- suppressWarnings(ks.test(x_aos - median(x_aos), y_soa - median(y_soa))$p.value)
   wt <- suppressWarnings(wilcox.test(x_aos, y_soa, alternative = "greater"))
   prob_x_gt_y <- mean(outer(x_aos, y_soa, ">"))
 
-  # 3. Blocking pareado multiplicativo (Aula 22): log(AoS / SoA)
+  # 3. Blocking pareado multiplicativo: log(AoS / SoA)
   log_ratio <- log(x_aos / y_soa)
   tt_paired <- t.test(log_ratio, conf.level = 1 - alpha)
   sp_geom   <- exp(mean(log_ratio))
@@ -340,10 +340,10 @@ kable(
     select(estrutura, densidade, sp_paired_geom, sp_ci95_low, sp_ci95_high,
            sp_median, teste_media, sig_media, sig_mediana, prob_aos_gt_soa),
   digits = 3,
-  caption = "Speedup puro de Layout (AoS / SoA) por Estrutura e Densidade — Blocking pareado e Speedup-Test (alpha = 0.05)."
+  caption = "Speedup puro de Layout (AoS / SoA) por Estrutura e Densidade (Blocking pareado e Speedup-Test, alpha = 0.05)."
 )
 
-# Media Geometrica global por estrutura (Fleming & Wallace, 1986 — regra obrigatoria para razoes!)
+# Media Geometrica global por estrutura (Fleming & Wallace, 1986)
 tab_gmean <- tab_speedup %>%
   group_by(estrutura) %>%
   summarise(
@@ -356,7 +356,7 @@ tab_gmean <- tab_speedup %>%
 
 write_csv(tab_gmean, file.path(dir_proc, "tabela_gmean_layout.csv"))
 kable(tab_gmean, digits = 3,
-      caption = "Resumo agregado do ganho de Layout (AoS -> SoA) via Média Geométrica (Fleming & Wallace, 1986) e bounds [min, max].")
+      caption = "Resumo agregado do ganho de Layout (AoS -> SoA) via Média Geométrica (Fleming & Wallace, 1986) e limites [mín, máx].")
 
 
 ## ----modelos-lineares---------------------------------------------------------
@@ -454,8 +454,8 @@ diag_plot <- function(mod, ordem, titulo) {
                     theme = theme(plot.title = element_text(size = 11.5, face = "bold")))
 }
 
-diag_plot(m3, df_exp$ordem_execucao, "Diagnóstico de Resíduos — Modelo Contínuo Log-Log (m3: estrutura * layout * log(N))")
-diag_plot(m4, df_exp$ordem_execucao, "Diagnóstico de Resíduos — Modelo Fatorial Saturado (m4: estrutura * layout * factor(N))")
+diag_plot(m3, df_exp$ordem_execucao, "Diagnóstico de Resíduos: Modelo Contínuo Log-Log (m3: estrutura * layout * log(N))")
+diag_plot(m4, df_exp$ordem_execucao, "Diagnóstico de Resíduos: Modelo Fatorial Saturado (m4: estrutura * layout * factor(N))")
 
 
 ## ----predicao-n50k------------------------------------------------------------

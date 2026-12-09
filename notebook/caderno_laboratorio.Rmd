@@ -1,6 +1,6 @@
 ---
-title: "Caderno de Laboratório — Análise de Desempenho de Estruturas Espaciais 2D em C++ (AoS vs. SoA)"
-subtitle: "INF01146 — Avaliação de Desempenho de Sistemas Computacionais (Etapa 3 — Programação Literária)"
+title: "Caderno de Laboratório: Análise de Desempenho de Estruturas Espaciais 2D em C++ (AoS vs. SoA)"
+subtitle: "INF01146: Avaliação de Desempenho de Sistemas Computacionais (Etapa 3)"
 author: "Guilherme Martins Mulazzani"
 date: "`r format(Sys.Date(), '%d/%m/%Y')`"
 output:
@@ -32,7 +32,7 @@ suppressPackageStartupMessages({
   library(broom)
 })
 
-# Resolucao explicita de conflitos de namespace (DSBOX Unit 2)
+# Resolucao explicita de conflitos de namespace
 filter <- dplyr::filter
 select <- dplyr::select
 lag    <- dplyr::lag
@@ -42,7 +42,7 @@ if (!interactive() && is.null(knitr::current_input())) {
   grDevices::pdf(NULL)
 }
 
-# Caminhos relativos robustos (funciona rodando na raiz etapa3/ ou dentro de etapa3/notebook/)
+# Caminhos relativos (funciona rodando na raiz etapa3/ ou dentro de etapa3/notebook/)
 root_dir <- if (dir.exists("data")) "." else ".."
 dir_data <- file.path(root_dir, "data")
 dir_doe  <- file.path(root_dir, "doe")
@@ -51,7 +51,7 @@ dir_gfx  <- file.path(root_dir, "graphics")
 dir.create(dir_proc, recursive = TRUE, showWarnings = FALSE)
 dir.create(dir_gfx,  recursive = TRUE, showWarnings = FALSE)
 
-# Paleta colorblind-safe Okabe-Ito sem verde puro (Checklist Tableau / ERAD 2020)
+# Paleta colorblind-safe Okabe-Ito sem verde puro (legivel em tela, projetor e P&B)
 paleta_layout <- c(
   "AoS" = "#D55E00",  # Vermelho-laranja
   "SoA" = "#0072B2"   # Azul profundo
@@ -98,35 +98,35 @@ salvar_fig <- function(plot_obj, nome_base, width = 7.5, height = 4.4) {
 
 # Registro de Laboratório: Contexto, Evolução desde a Etapa 2 e Hipóteses
 
-Este caderno de laboratório implementa o fluxo completo de pesquisa reprodutível e programação literária da disciplina **INF01146 (Avaliação de Desempenho de Sistemas Computacionais — UFRGS)**:
+Este caderno reúne o código, os diagnósticos e a interpretação estatística do Trabalho Final de **INF01146 (Avaliação de Desempenho de Sistemas Computacionais, UFRGS)**, seguindo o fluxo em cinco passos adotado na disciplina:
 
-1. **1º Projeto Experimental (`gerar_doe.R` $\rightarrow$ `doe/*.csv`)**: geração por código de matrizes fatoriais completas cruzadas e aleatorizadas.
-2. **2º Execução Experimental Controlada (`executar_experimentos.sh` $\rightarrow$ `data/*_raw.csv`)**: execução fixada em um único P-core (`taskset -c 0`), coleta automática de metadados de hardware/software, contadores da PMU isolados via `perf stat --delay=-1 --control=fifo` e gravação direta em logs `.csv` no formato *Tidy* (Wickham, 2014).
-3. **3º Inspeção da Matriz e Séries Brutas**: auditoria de integridade, corretude (*Done Correctly*), frequência da CPU e evolução temporal.
-4. **4º Diagnósticos Gráficos i.i.d. (4-Plot do NIST — exclusivo do caderno)**: gráficos de **Sequência**, **Defasagem (Lag 1)**, **Histograma** e **QQ-plot Normal** para validar as hipóteses de independência e distribuição antes da inferência.
-5. **5º Análise Estatística e Modelagem Linear**: intervalos de confiança, *blocking* pareado, protocolo *Speedup-Test* (Touati et al., 2012), média geométrica (Fleming & Wallace, 1986), regressão linear múltipla em escala log-log, diagnóstico de resíduos e parcimônia.
+1. **Projeto Experimental (`gerar_doe.R` $\rightarrow$ `doe/*.csv`)**: geração por código de matrizes fatoriais completas cruzadas e aleatorizadas.
+2. **Execução Controlada (`executar_experimentos.sh` $\rightarrow$ `data/*_raw.csv`)**: execução fixada no P-core 0 (`taskset -c 0`), coleta automática de metadados, contadores da PMU isolados via `perf stat --delay=-1 --control=fifo` e gravação direta em CSV no formato *tidy* (Wickham, 2014).
+3. **Inspeção da Matriz e Séries Brutas**: conferência de integridade, corretude (*Done Correctly*), frequência do processador e evolução ao longo do tempo.
+4. **Diagnósticos Visuais i.i.d. (4-Plot do NIST, mantidos apenas neste caderno)**: gráficos de Sequência, Defasagem (Lag 1), Histograma e QQ-plot Normal para checar independência e forma da distribuição antes da inferência.
+5. **Análise Estatística e Modelagem Linear**: intervalos de confiança, *blocking* pareado, *Speedup-Test* (Touati, Worms & Briais, 2013), média geométrica (Fleming & Wallace, 1986), regressão linear múltipla em escala log-log, diagnóstico de resíduos e parcimônia.
 
-## Registro de Alterações Técnicas (Auditoria Etapa 2 $\rightarrow$ Etapa 3)
+## Alterações Técnicas desde a Etapa 2
 
-Durante a revisão crítica da Etapa 2 (incluindo o *feedback* em aula de que a estrutura estava aninhada dentro do layout, reduzindo o experimento a um desenho não cruzado), cinco falhas estruturais foram diagnosticadas e corrigidas nesta versão (rastreadas no repositório Git em `etapa3/`):
+Depois do *feedback* da apresentação parcial (onde o layout estava aninhado na estrutura) e da revisão do código anterior, corrigimos cinco problemas estruturais antes de coletar os dados finais:
 
-| # | Problema Diagnosticado na Etapa 2 | Correção Implementada na Etapa 3 |
+| # | Problema Encontrado na Etapa 2 | Correção na Etapa 3 |
 |---|---|---|
-| 1 | **Confundimento de Fatores (Erro 3 de DoE):** apenas `QuadTree (AoS)`, `BVH (AoS)` e `Spatial Hash (SoA)` existiam, impossibilitando isolar o efeito do layout. | **Fatorial Completo Cruzado $3 \times 2 \times 5$:** todas as 3 estruturas (`QuadTree`, `BVH`, `Spatial Hash`) implementadas nos dois layouts (**AoS 64 B** e **SoA**), preservando exatamente a mesma topologia/particionamento. |
-| 2 | **BVH Falsa:** `BVHContiguous` fazia varredura linear $O(N)$ sem árvore de AABBs. | **BVH Real Contígua:** árvore binária *top-down* de AABBs (split na mediana do maior eixo) em vetor linear contíguo com travessia iterativa em pilha fixa. |
-| 3 | **Bug de Corretude na QuadTree (*Done Incorrectly*):** partições sobrepostas duplicavam `matches` em 37/180 cenários. | Particionamento estritamente disjunto (`< mid` vs. `>= mid`), `maxDepth = 16` e script `validar_corretude.sh` exigindo **100% de concordância exata** contra oráculo *Brute-Force* em todos os cenários. |
-| 4 | **Ausência de Randomização, Warm-up e Mistura Build+Query:** execução sequencial em 4 laços `for`; timer somava construção + consultas. | Projeto experimental aleatorizado em R (`gerar_doe.R`), separação estrita de `build_us` e `query_lat_us`, e *warm-up* descartado (500 consultas) antes da cronometragem. |
-| 5 | **Contadores `perf` Contaminados/Zerados e CPU Híbrida sem Pinning:** 42% dos `llc_miss_pct` eram `0.00` e migração P-core/E-core criava bimodalidade no IPC. | Afinidade fixa no P-core 0 (`taskset -c 0`), eventos explícitos `cpu_core/*`, e `perf stat --delay=-1 --control=fifo` ativado **exclusivamente** no laço de consultas (**100% enabled**, zero multiplexação). |
+| 1 | **Confundimento de fatores:** só existiam `QuadTree (AoS)`, `BVH (AoS)` e `Spatial Hash (SoA)`, impedindo isolar o efeito do layout. | **Fatorial completo cruzado $3 \times 2 \times 5$:** todas as 3 estruturas implementadas em **AoS (64 B)** e **SoA**, preservando a mesma topologia. |
+| 2 | **BVH linear:** `BVHContiguous` percorria todas as $N$ entidades sem árvore de AABBs. | **BVH real contígua:** árvore binária *top-down* de AABBs (divisão pela mediana do maior eixo) em vetor linear com travessia iterativa em pilha fixa. |
+| 3 | **Bug de fronteira na QuadTree:** partições sobrepostas duplicavam `matches` em 37 de 180 cenários. | Particionamento disjunto (`< mid` vs. `>= mid`), `maxDepth = 16` e script `validar_corretude.sh` exigindo 100% de concordância contra *Brute-Force*. |
+| 4 | **Coleta sequencial e mistura Build+Query:** quatro laços `for` sem randomização nem *warm-up*, e timer somando construção com consultas. | Ordem aleatorizada em R (`gerar_doe.R`), separação entre `build_us` e `query_lat_us`, e *warm-up* descartado de 500 consultas. |
+| 5 | **Contadores `perf` zerados e CPU híbrida sem *pinning*:** 42% dos `llc_miss_pct` vinham zerados e a migração P-core/E-core gerava bimodalidade no IPC. | Afinidade fixa no P-core 0 (`taskset -c 0`), eventos `cpu_core/*` e `perf stat --delay=-1 --control=fifo` ligado apenas no laço de consultas (100% ativo, sem multiplexação). |
 
-## Hipóteses Científicas Falseáveis (Popper)
+## Hipóteses Testadas
 
-- **$H_1$ (Efeito Puro do Layout):** Dentro de *cada* estrutura espacial, substituir `AoS` (entidades de 64 B com campos quentes e frios intercalados) por `SoA` (vetores paralelos `posX[]`/`posY[]`) reduz significativamente a latência de consulta, e esse ganho cresce à medida que o *working set* excede a cache L1d/L2.
-- **$H_2$ (Interação Estrutura $\times$ Layout $\times$ Densidade):** O ganho do layout `SoA` não é uniforme entre estruturas nem entre densidades — estruturas com varredura contígua de candidatos (`Spatial Hash` e folhas de `BVH`) beneficiam-se mais (via localidade espacial + vetorização AVX2) do que árvores com *pointer chasing* (`QuadTree`), e essa vantagem cresce à medida que o *working set* transborda as caches L1d/L2.
-- **$H_3$ (Mecanismo Microarquitetural):** A redução de latência proporcionada pelo layout `SoA` é explicada pela queda simultânea de **faltas na cache L1d por consulta** (`l1d_misses / query`) e de **instruções executadas por consulta** (`instructions / query`, efeito SIMD), sendo essas métricas mais fidedignas do que a taxa percentual bruta de *misses* isolada.
+- **$H_1$ (Efeito isolado do layout):** dentro de cada estrutura espacial, trocar `AoS` (entidades de 64 B com campos quentes e frios misturados) por `SoA` (vetores paralelos `posX[]` e `posY[]`) reduz significativamente a latência de consulta, e o ganho cresce quando os dados ultrapassam as caches L1d e L2.
+- **$H_2$ (Interação estrutura, layout e densidade):** o benefício do `SoA` muda conforme o padrão de acesso, favorecendo mais varreduras contíguas (`Spatial Hash` e folhas da `BVH`) do que árvores com desvios por ponteiros (`QuadTree`), especialmente em densidades altas.
+- **$H_3$ (Causa em hardware):** a queda de latência no `SoA` vem da redução conjunta de faltas absolutas na cache L1d por consulta (`l1d_misses / query`) e de instruções executadas por consulta (`instructions / query`, via auto-vetorização AVX2), tornando a taxa percentual isolada de *cache miss* enganosa fora de contexto.
 
-## Metadados Automáticos da Plataforma Experimental
+## Metadados Automáticos da Plataforma
 
-Os metadados abaixo foram coletados automaticamente pelo script `executar_experimentos.sh` no momento exato da execução do experimento fatorial (conforme *Boas Práticas ERAD/RS 2020*, Seção 1.2.3):
+Os metadados abaixo foram coletados automaticamente pelo `executar_experimentos.sh` durante a execução do experimento fatorial (Pinto, Nesi & Schnorr, 2020):
 
 ```{r metadados}
 meta_path <- file.path(dir_data, "experimento_raw_metadata.txt")
@@ -138,7 +138,7 @@ if (file.exists(meta_path)) {
 }
 ```
 
-> **Nota de transparência experimental (`BOAS` / `DISC`):** os metadados registram que o experimento rodou em *bare-metal* fixado no P-core 0 (`taskset -c 0`) do Intel Core Ultra 9 185H com `perf_event_paranoid = -1`, porém sem alteração privilegiada de `cpupower`/`no_turbo` (governor permaneceu `powersave`, `no_turbo = 0`). Por esse motivo, o script registrou a frequência instantânea `cpu_freq_khz` em **todas** as execuções para auditar diretamente sua estabilidade nas seções de diagnóstico abaixo.
+> **Notas sobre o ambiente e proveniência:** o experimento rodou em *bare-metal* fixado no P-core 0 (`taskset -c 0`) do Intel Core Ultra 9 185H com `perf_event_paranoid = -1`, mas sem permissão de superusuário para fixar `cpupower`/`no_turbo` (o *governor* ficou em `powersave` e `intel_no_turbo = 0`). Por isso gravamos `cpu_freq_khz` em todas as execuções para acompanhar a estabilidade do clock. Além disso, o arquivo de projeto experimental foi renomeado depois da coleta de `projeto_campanha1.csv` para `projeto_experimental.csv` sem alterar seu conteúdo, mantendo exatamente o mesmo hash SHA-256 registrado nos metadados (`08536357...`).
 
 ---
 
@@ -207,13 +207,13 @@ tab_auditoria <- bind_rows(
 kable(tab_auditoria, caption = "Auditoria de integridade, corretude e qualidade do perf stat nos logs brutos.")
 ```
 
-**Interpretação da auditoria:** Todas as `r nrow(df_piloto) + nrow(df_exp)` execuções (piloto + experimento fatorial) apresentaram **100% de tempo ativo no `perf stat`** (zero multiplexação), **zero leituras zeradas** de instruções ou faltas L1d, e **zero divergências de `matches`** entre as estruturas e layouts na mesma instância espacial — confirmando o desfecho *Done Correctly* (Jain, Cap. 3). A frequência mediana do P-core 0 permaneceu travada em ~4,8 GHz ao longo das coletas.
+Todas as `r nrow(df_piloto) + nrow(df_exp)` execuções (piloto + experimento fatorial) ficaram com **100% de tempo ativo no `perf stat`** (sem multiplexação), nenhuma leitura zerada de instruções ou faltas L1d e zero divergências de `matches` entre estruturas e layouts na mesma instância, confirmando o desfecho *Done Correctly* (Jain, 1991). A frequência mediana do P-core 0 permaneceu em 4,8 GHz ao longo das coletas.
 
 ---
 
-# Estudo Piloto: Dimensionamento de Réplicas ($n$ — Jain Cap. 13) e 4-Plot Inicial
+# Estudo Piloto: Dimensionamento de Réplicas
 
-Antes da coleta definitiva, executamos um estudo piloto com $r = 10$ réplicas por cenário ($3 \times 2 \times 5 \times 10 = 300$ execuções) para estimar a variabilidade empírica e calcular o número mínimo de réplicas necessárias para uma precisão relativa $r_{\text{prec}} = \pm 5\%$ com 95% de confiança (Aula 22 / Jain Cap. 13):
+Antes da coleta definitiva, rodamos um estudo piloto com $r = 10$ réplicas por cenário ($3 \times 2 \times 5 \times 10 = 300$ execuções) para medir a variabilidade real da máquina e calcular o número mínimo de réplicas para precisão relativa $r_{\text{prec}} = \pm 5\%$ a 95% de confiança (Jain, 1991, Cap. 13):
 
 $$n = \left\lceil \left(\frac{z_{0.975} \cdot s}{r_{\text{prec}} \cdot \bar{x}}\right)^2 \right\rceil$$
 
@@ -229,9 +229,9 @@ res_piloto <- df_piloto %>%
     .groups    = "drop"
   )
 
-cat(sprintf("Piloto — CV%%: mediana = %.2f%%, max = %.2f%%\n",
+cat(sprintf("Piloto | CV%%: mediana = %.2f%%, max = %.2f%%\n",
             median(res_piloto$cv_pct), max(res_piloto$cv_pct)))
-cat(sprintf("Piloto — n requerido (±5%%, IC 95%%): mediana = %d, p90 = %.1f, max = %d\n",
+cat(sprintf("Piloto | n requerido (±5%%, IC 95%%): mediana = %d, p90 = %.1f, max = %d\n",
             median(res_piloto$n_req_5pct), quantile(res_piloto$n_req_5pct, 0.90), max(res_piloto$n_req_5pct)))
 
 kable(res_piloto %>% arrange(desc(n_req_5pct)) %>% head(10),
@@ -239,13 +239,13 @@ kable(res_piloto %>% arrange(desc(n_req_5pct)) %>% head(10),
       caption = "Top 10 cenarios de maior variabilidade no Piloto e numero de replicas requeridas (precisao +-5%, IC 95%).")
 ```
 
-**Decisão metodológica fundamentada:** o pior cenário do piloto exigiu apenas `r max(res_piloto$n_req_5pct)` réplicas para precisão $\pm 5\%$ a 95% de confiança. Ainda assim, fixamos **$r = 31$ réplicas** no experimento fatorial para satisfazer simultaneamente a condição $n > 30$ exigida pelo protocolo rigoroso do **Speedup-Test** (Touati, Worms & Briais, 2012) caso algum tratamento apresente desvio de normalidade.
+O cenário mais ruidoso do piloto exigiu no máximo `r max(res_piloto$n_req_5pct)` réplicas para precisão de $\pm 5\%$ a 95% de confiança. Ainda assim, fixamos **$r = 31$ réplicas** no experimento fatorial para atender à exigência $n > 30$ do **Speedup-Test** (Touati, Worms & Briais, 2013) sempre que algum tratamento desviar da normalidade.
 
 ---
 
-# Passo 3 e Passo 4: Diagnósticos Visuais i.i.d. (4-Plot do NIST — Exclusivo do Caderno)
+# Diagnósticos Visuais i.i.d. (4-Plot do NIST, Exclusivo do Caderno)
 
-> **Diretriz da disciplina (conforme anotações de aula):** Os gráficos de verificação de independência e distribuição (4-Plot: **Sequência**, **Defasagem Lag 1**, **Histograma** e **QQ-plot Normal**) são mantidos **exclusivamente neste caderno de laboratório** para auditar se os dados são i.i.d. antes de qualquer inferência estatística.
+Seguindo a orientação da disciplina, os gráficos de verificação de independência e distribuição (4-Plot: Sequência, Defasagem Lag 1, Histograma e QQ-plot Normal) ficam apenas neste caderno para checar se as medições são i.i.d. antes da inferência estatística.
 
 Para inspecionar o experimento inteiro (que mistura tratamentos com ordens de grandeza distintas de latência), padronizamos cada observação em relação à média e ao desvio padrão do seu respectivo tratamento ($z$-score intra-tratamento) e plotamos na **ordem cronológica real de execução (`ordem_execucao`)**. Em seguida, repetimos o 4-Plot em cenários individuais de maior estresse ($N = 100\text{k}$).
 
@@ -295,7 +295,7 @@ piloto_z <- df_piloto %>%
   ungroup()
 
 gerar_4plot(piloto_z$z_lat, piloto_z$ordem_execucao,
-            "4-Plot (NIST) — Estudo Piloto (resíduos intra-tratamento padronizados)")
+            "4-Plot (NIST): Estudo Piloto (resíduos intra-tratamento padronizados)")
 ```
 
 ## 4-Plot do Experimento Fatorial ($N_{\text{obs}} = 930$, Fatorial $3 \times 2 \times 5$)
@@ -307,7 +307,7 @@ exp_z <- df_exp %>%
   ungroup()
 
 gerar_4plot(exp_z$z_lat, exp_z$ordem_execucao,
-            "4-Plot (NIST) — Experimento Fatorial (930 execuções aleatorizadas, z-score intra-tratamento)")
+            "4-Plot (NIST): Experimento Fatorial (930 execuções aleatorizadas, z-score intra-tratamento)")
 ```
 
 ### Auditoria da Frequência do P-core 0 ao Longo do Experimento
@@ -326,13 +326,14 @@ ggplot(df_exp, aes(x = ordem_execucao, y = cpu_freq_khz / 1000)) +
 ```{r 4plot-individual, fig.height=5.8}
 sub_sh <- df_exp %>% filter(estrutura == "Spatial Hash", layout == "SoA", densidade == 100000)
 gerar_4plot(sub_sh$query_lat_us, sub_sh$ordem_execucao,
-            "4-Plot Individual — Spatial Hash (SoA), N = 100.000 (n = 31)")
+            "4-Plot Individual: Spatial Hash (SoA), N = 100.000 (n = 31)")
 ```
 
-**Interpretação humana dos 4-Plots (critério `LIT`):**
-- **Sequência:** as séries permanecem planas em torno de zero ao longo das 300 execuções do Piloto e das 930 execuções do Experimento Fatorial, sem tendência monotônica de deriva térmica (*drift*) graças à aleatorização global e ao *warm-up* interno.
-- **Defasagem (Lag 1):** a nuvem de pontos não apresenta estrutura diagonal marcante (autocorrelação $r_{\text{lag 1}}$ próxima de zero), corroborando independência entre execuções consecutivas — ao contrário da Etapa 2, onde blocos sequenciais geravam pseudo-replicação.
-- **Histograma e QQ-plot:** formato unimodal (sem bimodalidade de P-core/E-core como ocorria na Etapa 2!), com leve cauda positiva à direita típica de tempos de execução em sistemas operacionais reais (interrupções esporádicas do kernel). Essa leve assimetria motiva o uso conjunto de **estatísticas não-paramétricas (Mediana + SIQR)** e do protocolo **Speedup-Test** com $n = 31 > 30$ na seção seguinte.
+O que observamos nos 4-Plots:
+
+- **Sequência:** as séries ficam planas em torno de zero ao longo das 300 execuções do piloto e das 930 do experimento fatorial, sem deriva térmica perceptível graças à aleatorização global e ao *warm-up*.
+- **Defasagem (Lag 1):** a nuvem de pontos não mostra padrão diagonal (autocorrelação $r_{\text{lag 1}}$ próxima de zero), indicando independência entre execuções seguidas, diferente da Etapa 2 com laços sequenciais.
+- **Histograma e QQ-plot:** as distribuições são unimodais (sem a bimodalidade de P-core/E-core da Etapa 2), com leve cauda positiva à direita típica de medições em sistema operacional real. Por isso reportamos também Mediana, SIQR e o *Speedup-Test* não-paramétrico com $n = 31$.
 
 ---
 
@@ -378,11 +379,11 @@ kable(
 
 ## Isolamento do Efeito do Layout: Blocking Pareado + Speedup-Test + Média Geométrica
 
-Como cada réplica $i \in \{1,\dots,31\}$ usa a **mesma semente espacial** (`seed_workload = 1000 + i`) para `AoS` e `SoA`, aplicamos **blocking pareado multiplicativo** (Aula 22: $D_i = \log(\text{Lat}_{\text{AoS},i}) - \log(\text{Lat}_{\text{SoA},i}) = \log(\text{Speedup}_i)$) e o protocolo formal do **Speedup-Test** (Touati, Worms & Briais, 2012 — Figuras 1 e 2) comparando $X = \text{AoS}$ contra $Y = \text{SoA}$ dentro de cada `(estrutura, densidade)`.
+Como cada réplica $i \in \{1,\dots,31\}$ usa a mesma semente espacial (`seed_workload = 1000 + i`) para `AoS` e `SoA`, aplicamos *blocking* pareado multiplicativo ($D_i = \log(\text{Lat}_{\text{AoS},i}) - \log(\text{Lat}_{\text{SoA},i})$) e o protocolo do **Speedup-Test** (Touati, Worms & Briais, 2013) comparando $X = \text{AoS}$ contra $Y = \text{SoA}$ dentro de cada `(estrutura, densidade)`.
 
 ```{r speedup-test-experimento}
 executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
-  # 1. Protocolo da Media (Fig. 1 Touati et al., 2012)
+  # 1. Protocolo da Media (Touati et al., 2013)
   p_shap_x <- shapiro.test(x_aos)$p.value
   p_shap_y <- shapiro.test(y_soa)$p.value
   ambos_normais <- (p_shap_x > alpha) && (p_shap_y > alpha)
@@ -391,12 +392,12 @@ executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
   var_igual <- (p_var > alpha)
   tt_unpaired <- t.test(x_aos, y_soa, alternative = "greater", var.equal = var_igual)
 
-  # 2. Protocolo da Mediana e P[X > Y] > 1/2 (Fig. 2 Touati et al., 2012)
+  # 2. Protocolo da Mediana e P[X > Y] > 1/2 (Touati et al., 2013)
   p_ks <- suppressWarnings(ks.test(x_aos - median(x_aos), y_soa - median(y_soa))$p.value)
   wt <- suppressWarnings(wilcox.test(x_aos, y_soa, alternative = "greater"))
   prob_x_gt_y <- mean(outer(x_aos, y_soa, ">"))
 
-  # 3. Blocking pareado multiplicativo (Aula 22): log(AoS / SoA)
+  # 3. Blocking pareado multiplicativo: log(AoS / SoA)
   log_ratio <- log(x_aos / y_soa)
   tt_paired <- t.test(log_ratio, conf.level = 1 - alpha)
   sp_geom   <- exp(mean(log_ratio))
@@ -436,10 +437,10 @@ kable(
     select(estrutura, densidade, sp_paired_geom, sp_ci95_low, sp_ci95_high,
            sp_median, teste_media, sig_media, sig_mediana, prob_aos_gt_soa),
   digits = 3,
-  caption = "Speedup puro de Layout (AoS / SoA) por Estrutura e Densidade — Blocking pareado e Speedup-Test (alpha = 0.05)."
+  caption = "Speedup puro de Layout (AoS / SoA) por Estrutura e Densidade (Blocking pareado e Speedup-Test, alpha = 0.05)."
 )
 
-# Media Geometrica global por estrutura (Fleming & Wallace, 1986 — regra obrigatoria para razoes!)
+# Media Geometrica global por estrutura (Fleming & Wallace, 1986)
 tab_gmean <- tab_speedup %>%
   group_by(estrutura) %>%
   summarise(
@@ -452,16 +453,16 @@ tab_gmean <- tab_speedup %>%
 
 write_csv(tab_gmean, file.path(dir_proc, "tabela_gmean_layout.csv"))
 kable(tab_gmean, digits = 3,
-      caption = "Resumo agregado do ganho de Layout (AoS -> SoA) via Média Geométrica (Fleming & Wallace, 1986) e bounds [min, max].")
+      caption = "Resumo agregado do ganho de Layout (AoS -> SoA) via Média Geométrica (Fleming & Wallace, 1986) e limites [mín, máx].")
 ```
 
-**Interpretação:** O ganho exclusivo da troca de layout (`AoS` $\rightarrow$ `SoA`) é **estatisticamente significativo em 100% dos 15 cenários** (tanto pelo teste da média quanto pelo teste não-paramétrico de Wilcoxon-Mann-Whitney, com $P[\text{AoS} > \text{SoA}] \approx 1{,}00$ em quase todos os casos). Mais importante: o ganho **escala fortemente com $N$** (ex.: no `Spatial Hash`, passa de próximo de $1{,}1\times$ em $N=1\text{k}$ — onde tudo cabe na cache L1/L2 — para mais de **$5{,}5\times$** em $N=100\text{k}$, quando o *working set* `AoS` de 6,4 MB excede a cache L2 por núcleo!).
+O ganho exclusivo da troca de layout (`AoS` $\rightarrow$ `SoA`) foi estatisticamente significativo nos 15 cenários (tanto na média quanto no teste de Wilcoxon-Mann-Whitney, com $P[\text{AoS} > \text{SoA}] = 1{,}00$ em 14 dos 15 casos e $0{,}904$ em `Spatial Hash`, $N=3\text{k}$). O ganho cresce bastante com $N$: no `Spatial Hash`, passa de $1{,}14\times$ em $N=1\text{k}$ (quando tudo cabe nas caches L1d/L2) para **$5{,}85\times$** em $N=100\text{k}$, quando o vetor `AoS` de 6,4 MB ultrapassa a cache L2 de 2 MiB por núcleo.
 
 ---
 
-# Modelagem Linear Múltipla, Diagnóstico de Resíduos e Parcimônia (`aula23`–`aula25`)
+# Modelagem Linear Múltipla, Diagnóstico de Resíduos e Parcimônia
 
-Ajustamos modelos lineares sobre $\log(\text{query\_lat\_us})$ (transformação logarítmica para linearizar relações multiplicativas de complexidade $t = a \cdot N^k \cdot \eta$ e estabilizar variância relativa — Aula 25). Comparamos quatro modelos aninhados pelo princípio da **parcimônia** ($R^2_{\text{aj}}$, AIC e teste $F$ via `anova()`):
+Ajustamos modelos lineares sobre $\log(\text{query\_lat\_us})$ para linearizar relações multiplicativas de complexidade ($t = a \cdot N^k \cdot \eta$) e estabilizar a variância relativa. Comparamos quatro modelos aninhados por parcimônia ($R^2_{\text{aj}}$, AIC e teste $F$ via `anova()`):
 
 ```{r modelos-lineares}
 m1 <- lm(log(query_lat_us) ~ estrutura + layout + log(densidade), data = df_exp)
@@ -501,7 +502,7 @@ kable(anova_m4, digits = 4,
 
 ## Estimativa dos Expoentes Empíricos de Complexidade ($t \approx a \cdot N^k$) com IC 95%
 
-Ajustando $\log(t) = b_0 + k \log(N) + \varepsilon$ separadamente para cada combinação `estrutura × layout` (equivalente aos termos de `m3`), obtemos diretamente o expoente empírico $k$ e seu intervalo de confiança a 95% (`confint()` — Aula 23 & 25):
+Ajustando $\log(t) = b_0 + k \log(N) + \varepsilon$ separadamente para cada combinação `estrutura × layout` (equivalente aos termos de `m3`), estimamos o expoente empírico $k$ e seu intervalo de confiança a 95% via `confint()`:
 
 ```{r expoentes-complexidade}
 tab_expoentes <- df_exp %>%
@@ -524,9 +525,9 @@ kable(tab_expoentes, digits = 4,
       caption = "Expoente empírico de escalabilidade k (t ~ a * N^k) por Estrutura e Layout com IC 95%.")
 ```
 
-## Diagnóstico Obrigatório dos Resíduos do Modelo Linear (`aula24` — Exclusivo do Caderno)
+## Diagnóstico dos Resíduos do Modelo Linear (Exclusivo do Caderno)
 
-Conforme a Aula 24, um $R^2$ alto nunca basta (Quarteto de Anscombe): verificamos graficamente as quatro hipóteses do modelo `m3` (contínuo) e `m4` (fatorial saturado) — **Linearidade**, **Homocedasticidade**, **Normalidade** e **Independência (Resíduos vs. Ordem de Execução)**.
+Como um $R^2$ alto sozinho não basta (Quarteto de Anscombe), verificamos graficamente as quatro hipóteses de `m3` (contínuo) e `m4` (fatorial saturado): linearidade, homocedasticidade, normalidade e independência pela ordem de execução.
 
 ```{r diagnostico-residuos, fig.height=6.2}
 diag_plot <- function(mod, ordem, titulo) {
@@ -568,17 +569,15 @@ diag_plot <- function(mod, ordem, titulo) {
                     theme = theme(plot.title = element_text(size = 11.5, face = "bold")))
 }
 
-diag_plot(m3, df_exp$ordem_execucao, "Diagnóstico de Resíduos — Modelo Contínuo Log-Log (m3: estrutura * layout * log(N))")
-diag_plot(m4, df_exp$ordem_execucao, "Diagnóstico de Resíduos — Modelo Fatorial Saturado (m4: estrutura * layout * factor(N))")
+diag_plot(m3, df_exp$ordem_execucao, "Diagnóstico de Resíduos: Modelo Contínuo Log-Log (m3: estrutura * layout * log(N))")
+diag_plot(m4, df_exp$ordem_execucao, "Diagnóstico de Resíduos: Modelo Fatorial Saturado (m4: estrutura * layout * factor(N))")
 ```
 
-**Interpretação física crucial dos resíduos (Aula 24):**
-- No modelo contínuo `m3` ($\log t \sim \text{estrutura} \times \text{layout} \times \log N$), o $R^2$ já ultrapassa 0,97, mas o gráfico *Resíduos vs. Ajustados* revela uma **curvatura sistemática sutil** (por isso o teste $F$ entre `m3` e `m4` é altamente significativo e o RSE cai em `m4`!). Essa curvatura não é um defeito estatístico: ela reflete um **fenômeno físico real da hierarquia de memória** — o custo não segue uma única lei de potência exata entre $N=1\text{k}$ e $N=100\text{k}$ porque o *working set* atravessa os degraus das caches **L1d (48 KB/core) $\rightarrow$ L2 (2 MB/core) $\rightarrow$ L3 (24 MB)**, acelerando a inclinação especialmente no layout `AoS` quando $N \ge 30\text{k}$!
-- Já no modelo fatorial `m4`, os resíduos ficam centrados em zero em toda a faixa, **sem deriva na ordem de execução** e com dispersão quase constante em escala logarítmica.
+No modelo contínuo `m3`, o $R^2_{\text{aj}}$ já chega a 0,976, mas o gráfico *Resíduos vs. Ajustados* mostra uma leve curvatura (explicando por que o teste $F$ entre `m3` e `m4` é significativo e o RSE cai de 0,140 para 0,027). Essa curvatura vem de um efeito físico da hierarquia de memória: entre $N = 1\text{k}$ e $N = 100\text{k}$, o conjunto de dados cruza os degraus da cache L1d (48 KB/P-core), L2 (2 MiB/P-core) e L3 (24 MiB compartilhada), inclinando mais a curva no layout `AoS` quando $N \ge 30\text{k}$. Já no modelo saturado `m4`, os resíduos ficam centrados em zero, sem deriva na ordem de execução e com espalhamento praticamente constante na escala logarítmica.
 
-## Intervalo de Confiança vs. Intervalo de Predição (`predict()` — Aula 24)
+## Intervalo de Confiança vs. Intervalo de Predição (`predict()`)
 
-Exemplificamos a diferença entre prever a **média esperada** (`interval = "confidence"`) e prever uma **nova execução individual** (`interval = "prediction"`) para uma densidade intermediária não medida ($N = 50.000$) usando o modelo contínuo `m3` (retransformando com $\exp(\cdot)$ para obter a mediana/média geométrica em $\mu\text{s}$):
+Abaixo comparamos a previsão da média esperada (`interval = "confidence"`) com a previsão para uma nova execução individual (`interval = "prediction"`) em uma densidade intermediária não medida ($N = 50.000$) usando o modelo contínuo `m3`, retransformando com $\exp(\cdot)$ para $\mu\text{s}$:
 
 ```{r predicao-n50k}
 novos <- expand_grid(
@@ -600,11 +599,11 @@ kable(tab_pred, digits = 4,
 
 ---
 
-# Geração Automática das Figuras Finais para o Artigo ACM (`ARTE`)
+# Geração das Figuras Finais para o Relatório e Slides
 
-Todas as figuras abaixo seguem rigorosamente as recomendações da disciplina ([aula19-viz.pdf](file:///home/guizani/Documentos/tf-AnaDes/arquivos-aprimoramento-ia/aula19-viz.pdf) e **Checklist Tableau**, Tabela 1.2 do ERAD/RS 2020): **escalas estritamente lineares com origem em zero `(0, 0)`**, ausência de gráficos de barras (*dynamite plots*) e de pizza, rótulos autocontidos com unidades, formas distintas + paleta *colorblind-safe* (legíveis em P&B), observações brutas + ICs 95% e ausência de métricas redundantes (*double-whammy*). Cada figura é salva automaticamente em `graphics/` nos formatos **PDF vetorial** e **PNG 600 DPI**.
+Todas as figuras abaixo seguem as recomendações de apresentação de dados de Jain (1991) e Pinto, Nesi & Schnorr (2020): escalas lineares com origem em zero `(0, 0)`, ausência de gráficos de barras (*dynamite plots*) e de pizza, rótulos com unidades, formas distintas junto com paleta *colorblind-safe* (legível em P&B), observações brutas com ICs 95% e sem métricas redundantes. Cada figura é salva automaticamente em `graphics/` em PDF vetorial e PNG (600 DPI).
 
-## Figura 1 — Escalabilidade Cruzada (`AoS` vs. `SoA` dentro de cada Estrutura)
+## Figura 1: Escalabilidade Cruzada (`AoS` vs. `SoA` dentro de cada Estrutura)
 
 ```{r fig1-escalabilidade, fig.width=8.4, fig.height=4.0}
 p_fig1 <- ggplot() +
@@ -659,7 +658,7 @@ print(p_fig1)
 salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.4, height = 4.0)
 ```
 
-## Figura 2 — Efeito Puro do Layout (`Speedup AoS / SoA` Pareado com IC 95%)
+## Figura 2: Efeito Isolado do Layout (`Speedup AoS / SoA` Pareado com IC 95%)
 
 ```{r fig2-speedup-layout, fig.width=7.6, fig.height=4.2}
 # Anotacoes das medias geometricas por estrutura
@@ -709,7 +708,7 @@ print(p_fig2)
 salvar_fig(p_fig2, "fig2_speedup_layout", width = 7.6, height = 4.2)
 ```
 
-## Figura 3 — Justificativa Microarquitetural (`perf stat`: L1d Misses/Query e Instruções/Query)
+## Figura 3: Evidência Microarquitetural (`perf stat`: L1d Misses/Consulta e Instruções/Consulta)
 
 ```{r fig3-hardware, fig.width=8.4, fig.height=5.6}
 p3_l1 <- ggplot(res_exp, aes(x = densidade, y = l1m_q_mean, color = layout, shape = layout, linetype = layout)) +
@@ -772,9 +771,9 @@ print(p_fig3)
 salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.4, height = 5.6)
 ```
 
-## Figura 4 — Orçamento de Tempo Real (60 FPS = 16,67 ms): Construção (*Build*) vs. Consultas (*Query*) em $N = 100.000$
+## Figura 4: Orçamento de Tempo Real (60 FPS = 16,67 ms): Construção (*Build*) vs. Consultas (*Query*) em $N = 100.000$
 
-> **Boas práticas de visualização (`aula19` / DSBOX):** em vez de um gráfico de barras empilhadas com barra de erro (*dynamite plot*), que desperdiça tinta e esconde a distribuição real das 31 execuções, usamos um **gráfico de pontos e segmentos (Cleveland)** exibindo todas as observações individuais, a parcela de *Build*, o acréscimo de 5.000 consultas e o IC 95% do quadro total.
+Para evitar um gráfico de barras empilhadas com barra de erro (*dynamite plot*), que desperdiça tinta e esconde a dispersão das 31 execuções, usamos um gráfico de pontos e segmentos (Cleveland) mostrando todas as observações individuais, a etapa de *Build*, o acréscimo de 5.000 consultas e o IC 95% do quadro total.
 
 ```{r fig4-build-vs-query, fig.width=7.8, fig.height=4.3}
 df_frame100k_raw <- df_exp %>%
@@ -874,9 +873,9 @@ print(p_fig4)
 salvar_fig(p_fig4, "fig4_build_vs_query", width = 7.8, height = 4.3)
 ```
 
-## Figura 5 — Alocação de Variação (ANOVA do Modelo Linear `m4`)
+## Figura 5: Alocação de Variação (ANOVA do Modelo Linear `m4`)
 
-> **Boas práticas de visualização (`aula19` — *Minimize Ink*):** usamos um **gráfico de pontos de Cleveland (*lollipop*)** ordenado do maior para o menor impacto, com origem explícita em `0%` e rótulos diretos, maximizando a razão informação/tinta em relação a um gráfico de barras tradicional.
+Usamos um gráfico de pontos de Cleveland (*lollipop*) ordenado do maior para o menor percentual, com origem em `0%` e rótulos diretos, reduzindo tinta desnecessária em comparação a um gráfico de barras.
 
 ```{r fig5-anova, fig.width=7.6, fig.height=3.9}
 nomes_bonitos <- c(
@@ -921,7 +920,7 @@ salvar_fig(p_fig5, "fig5_anova_variacao", width = 7.6, height = 3.9)
 
 # Conclusões do Caderno de Laboratório
 
-1. **Validação experimental rigorosa:** todas as 1.230 execuções (300 do Piloto + 930 do Experimento Fatorial) mantiveram 100% de concordância exata de `matches`, zero multiplexação nos contadores de hardware e independência verificada nos 4-Plots do NIST.
-2. **Isolamento comprovado do Layout (resposta direta à Etapa 2):** o fatorial completo cruzado $3 \times 2 \times 5$ demonstrou que trocar apenas `AoS` $\rightarrow$ `SoA` gera ganhos estatisticamente significativos em **todas** as estruturas e densidades (*Speedup-Test*, 15/15 significativos a $\alpha = 0{,}05$), atingindo $5{,}85\times$ no `Spatial Hash`, $2{,}33\times$ na `BVH` e $2{,}19\times$ na `QuadTree` em $N = 100\text{k}$ (médias geométricas globais de $1{,}86\times$, $1{,}79\times$ e $1{,}54\times$).
-3. **Alocação de variância e hardware (`perf`):** pela ANOVA do modelo fatorial completo, o layout respondeu por 9,13% da variação total da latência (quase empatando com a estrutura espacial, 9,68%, com erro residual de 0,09%). Os ganhos vêm da queda simultânea de faltas absolutas na L1d por consulta e de instruções por consulta (auto-vetorização AVX2).
-4. **Implicação prática para Motores de Jogos (60 FPS):** separando *Build* e *Query* em $N = 100\text{k}$, `Spatial Hash (SoA)` (~1,58 ms), `Spatial Hash (AoS)` (~6,81 ms) e `QuadTree (SoA)` (~8,62 ms) operam com folga abaixo do orçamento de 16,67 ms, enquanto a `BVH` paga alto custo de reconstrução por quadro (11,23--12,96 ms), fazendo a `BVH (AoS)` estourar os 60 FPS (17,83 ms).
+1. **Validação e integridade:** todas as 1.230 execuções (300 do piloto + 930 do experimento fatorial) mantiveram 100% de concordância exata de `matches`, zero multiplexação nos contadores de hardware e independência verificada nos 4-Plots do NIST.
+2. **Isolamento do layout:** o fatorial cruzado $3 \times 2 \times 5$ mostrou que trocar apenas `AoS` $\rightarrow$ `SoA` produz ganhos significativos em todas as estruturas e densidades (*Speedup-Test*, 15/15 a $\alpha = 0{,}05$), chegando a $5{,}85\times$ no `Spatial Hash`, $2{,}33\times$ na `BVH` e $2{,}19\times$ na `QuadTree` em $N = 100\text{k}$ (médias geométricas globais de $1{,}86\times$, $1{,}79\times$ e $1{,}54\times$).
+3. **ANOVA e hardware (`perf`):** pela decomposição do modelo fatorial completo, o layout explicou 9,13% da variação total da latência (quase igual aos 9,68% da estrutura espacial, com erro residual de 0,09%). O ganho vem da queda simultânea de faltas absolutas na L1d por consulta e de instruções por consulta (auto-vetorização AVX2).
+4. **Orçamento de 60 FPS:** separando *Build* e *Query* em $N = 100\text{k}$, `Spatial Hash (SoA)` (1,58 ms), `Spatial Hash (AoS)` (6,81 ms) e `QuadTree (SoA)` (8,62 ms) ficam com folga abaixo dos 16,67 ms, enquanto a `BVH` gasta 11,23 a 12,96 ms só na reconstrução, fazendo a `BVH (AoS)` passar do limite (17,83 ms).

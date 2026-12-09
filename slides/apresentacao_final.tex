@@ -208,8 +208,8 @@
     \item \textbf{Agentes:} \textit{Gemini Notebook} (Etapa~2) e \textit{Antigravity CLI} / Gemini (Etapa~3).
     \item \textbf{Condições de uso:} supervisionado passo a passo; todas as decisões de escopo ($3 \times 2 \times 5$, \texttt{perf stat}, $r=31$, gráficos lineares a partir do zero) foram aprovadas antes de cada mudança.
     \item \textbf{Dados fornecidos:} materiais de INF01146, anotações de aula (4-Plots), código/dados da Etapa~2 e CSVs brutos da Etapa~3.
-    \item \textbf{Fluxo e critérios:} pedido pontual $\rightarrow$ revisão crítica $\rightarrow$ teste local. A auditoria conjunta expôs e rejeitou os erros da Etapa~2 e substituiu gráficos com barras/escala log por escala linear a partir de $(0,0)$.
-    \item \textbf{Validação humana:} compilação local, teste contra \textit{Brute-Force}, 1.230 execuções \textit{bare-metal} na máquina do autor e conferência de cada número frente aos CSVs.
+    \item \textbf{Fluxo e critérios:} pedido pontual $\rightarrow$ revisão crítica $\rightarrow$ teste local. Rejeitamos resultados não rastreáveis da Etapa~2, um experimento extra fora do escopo inicial, escalas log e gráficos de barras, ajustando tudo para escala linear a partir de $(0,0)$.
+    \item \textbf{Validação humana:} compilação local, teste contra \textit{Brute-Force}, 1.230 execuções \textit{bare-metal}, execução do script \texttt{analise\_desempenho.R} e conferência de cada número frente aos CSVs.
     \item \textbf{Escopo assistido:} auditoria, refatoração C++/R/Bash, caderno R Markdown e formatação LaTeX (artigo ACM e slides Beamer).
   \end{enumerate}
 \end{frame}
