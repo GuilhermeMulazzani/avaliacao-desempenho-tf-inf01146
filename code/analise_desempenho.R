@@ -82,7 +82,7 @@ salvar_fig <- function(plot_obj, nome_base, width = 7.5, height = 4.4) {
 
 
 ## ----metadados----------------------------------------------------------------
-meta_path <- file.path(dir_data, "campanha1_raw_metadata.txt")
+meta_path <- file.path(dir_data, "experimento_raw_metadata.txt")
 if (file.exists(meta_path)) {
   meta_lines <- readLines(meta_path)
   cat(paste(meta_lines[1:min(38, length(meta_lines))], collapse = "\n"))
@@ -127,8 +127,8 @@ formatar_fatores <- function(df) {
     )
 }
 
-df_piloto <- read_csv(file.path(dir_data, "piloto_raw.csv"),    show_col_types = FALSE) %>% formatar_fatores()
-df_c1     <- read_csv(file.path(dir_data, "campanha1_raw.csv"), show_col_types = FALSE) %>% formatar_fatores()
+df_piloto <- read_csv(file.path(dir_data, "piloto_raw.csv"),      show_col_types = FALSE) %>% formatar_fatores()
+df_exp    <- read_csv(file.path(dir_data, "experimento_raw.csv"), show_col_types = FALSE) %>% formatar_fatores()
 
 auditar <- function(df, nome) {
   mcheck <- df %>%
@@ -136,7 +136,7 @@ auditar <- function(df, nome) {
     summarise(n_uniq_matches = n_distinct(matches), .groups = "drop")
 
   tibble(
-    Campanha                 = nome,
+    Conjunto                 = nome,
     Execucoes                = nrow(df),
     Perf_Enabled_Min_Pct     = min(df$perf_enabled_pct),
     Zeros_Instructions       = sum(df$instructions == 0),
@@ -148,8 +148,8 @@ auditar <- function(df, nome) {
 }
 
 tab_auditoria <- bind_rows(
-  auditar(df_piloto, "Piloto (3x2x5 x 10)"),
-  auditar(df_c1,     "Campanha Principal (3x2x5 x 31)")
+  auditar(df_piloto, "Estudo Piloto (3x2x5 x 10)"),
+  auditar(df_exp,    "Experimento Fatorial (3x2x5 x 31)")
 )
 kable(tab_auditoria, caption = "Auditoria de integridade, corretude e qualidade do perf stat nos logs brutos.")
 
@@ -223,33 +223,33 @@ gerar_4plot(piloto_z$z_lat, piloto_z$ordem_execucao,
             "4-Plot (NIST) — Estudo Piloto (resíduos intra-tratamento padronizados)")
 
 
-## ----4plot-campanha1, fig.height=5.8------------------------------------------
-c1_z <- df_c1 %>%
+## ----4plot-experimento, fig.height=5.8----------------------------------------
+exp_z <- df_exp %>%
   group_by(estrutura, layout, densidade) %>%
   mutate(z_lat = (query_lat_us - mean(query_lat_us)) / sd(query_lat_us)) %>%
   ungroup()
 
-gerar_4plot(c1_z$z_lat, c1_z$ordem_execucao,
-            "4-Plot (NIST) — Campanha 1 (930 execuções aleatorizadas, z-score intra-tratamento)")
+gerar_4plot(exp_z$z_lat, exp_z$ordem_execucao,
+            "4-Plot (NIST) — Experimento Fatorial (930 execuções aleatorizadas, z-score intra-tratamento)")
 
 
-## ----freq-campanha1, fig.height=3.4-------------------------------------------
-ggplot(df_c1, aes(x = ordem_execucao, y = cpu_freq_khz / 1000)) +
+## ----freq-experimento, fig.height=3.4-----------------------------------------
+ggplot(df_exp, aes(x = ordem_execucao, y = cpu_freq_khz / 1000)) +
   geom_point(alpha = 0.55, size = 1.0, color = "#0072B2") +
-  labs(title = "Monitoramento da Frequência Instantânea do P-core 0 — Campanha 1",
+  labs(title = "Monitoramento da Frequência Instantânea do P-core 0",
        subtitle = "Verificação de estabilidade térmica / throttling ao longo das 930 execuções",
        x = "Ordem cronológica de execução", y = "Frequência da CPU 0 (MHz)") +
   theme_artigo(base_size = 10)
 
 
 ## ----4plot-individual, fig.height=5.8-----------------------------------------
-sub_sh <- df_c1 %>% filter(estrutura == "Spatial Hash", layout == "SoA", densidade == 100000)
+sub_sh <- df_exp %>% filter(estrutura == "Spatial Hash", layout == "SoA", densidade == 100000)
 gerar_4plot(sub_sh$query_lat_us, sub_sh$ordem_execucao,
-            "4-Plot Individual — Campanha 1: Spatial Hash (SoA), N = 100.000 (n = 31)")
+            "4-Plot Individual — Spatial Hash (SoA), N = 100.000 (n = 31)")
 
 
-## ----resumo-campanha1---------------------------------------------------------
-res_c1 <- df_c1 %>%
+## ----resumo-experimento-------------------------------------------------------
+res_exp <- df_exp %>%
   group_by(estrutura, layout, densidade) %>%
   summarise(
     n             = n(),
@@ -272,19 +272,19 @@ res_c1 <- df_c1 %>%
     .groups       = "drop"
   )
 
-write_csv(res_c1, file.path(dir_proc, "tabela_campanha1.csv"))
+write_csv(res_exp, file.path(dir_proc, "tabela_resumo.csv"))
 
 kable(
-  res_c1 %>%
+  res_exp %>%
     filter(densidade %in% c(1000, 10000, 100000)) %>%
     select(estrutura, layout, densidade, lat_mean, lat_ci95, lat_median, lat_siqr,
            build_mean_ms, ipc_mean, l1m_q_mean, ins_q_mean),
   digits = 3,
-  caption = "Sumário estatístico da Campanha 1 (N = 1k, 10k e 100k; n = 31 réplicas por cenário)."
+  caption = "Sumário estatístico do experimento fatorial (N = 1k, 10k e 100k; n = 31 réplicas por cenário)."
 )
 
 
-## ----speedup-test-campanha1---------------------------------------------------
+## ----speedup-test-experimento-------------------------------------------------
 executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
   # 1. Protocolo da Media (Fig. 1 Touati et al., 2012)
   p_shap_x <- shapiro.test(x_aos)$p.value
@@ -325,18 +325,18 @@ executar_speedup_test <- function(x_aos, y_soa, alpha = 0.05) {
   )
 }
 
-df_pareado_c1 <- df_c1 %>%
+df_pareado <- df_exp %>%
   select(estrutura, densidade, replicacao, layout, query_lat_us) %>%
   pivot_wider(names_from = layout, values_from = query_lat_us)
 
-tab_speedup_c1 <- df_pareado_c1 %>%
+tab_speedup <- df_pareado %>%
   group_by(estrutura, densidade) %>%
   summarise(executar_speedup_test(AoS, SoA), .groups = "drop")
 
-write_csv(tab_speedup_c1, file.path(dir_proc, "tabela_speedup_test_c1.csv"))
+write_csv(tab_speedup, file.path(dir_proc, "tabela_speedup_test.csv"))
 
 kable(
-  tab_speedup_c1 %>%
+  tab_speedup %>%
     select(estrutura, densidade, sp_paired_geom, sp_ci95_low, sp_ci95_high,
            sp_median, teste_media, sig_media, sig_mediana, prob_aos_gt_soa),
   digits = 3,
@@ -344,7 +344,7 @@ kable(
 )
 
 # Media Geometrica global por estrutura (Fleming & Wallace, 1986 — regra obrigatoria para razoes!)
-tab_gmean_c1 <- tab_speedup_c1 %>%
+tab_gmean <- tab_speedup %>%
   group_by(estrutura) %>%
   summarise(
     speedup_geom_global = exp(mean(log(sp_paired_geom))),
@@ -354,16 +354,16 @@ tab_gmean_c1 <- tab_speedup_c1 %>%
     .groups             = "drop"
   )
 
-write_csv(tab_gmean_c1, file.path(dir_proc, "tabela_gmean_layout_c1.csv"))
-kable(tab_gmean_c1, digits = 3,
+write_csv(tab_gmean, file.path(dir_proc, "tabela_gmean_layout.csv"))
+kable(tab_gmean, digits = 3,
       caption = "Resumo agregado do ganho de Layout (AoS -> SoA) via Média Geométrica (Fleming & Wallace, 1986) e bounds [min, max].")
 
 
 ## ----modelos-lineares---------------------------------------------------------
-m1 <- lm(log(query_lat_us) ~ estrutura + layout + log(densidade), data = df_c1)
-m2 <- lm(log(query_lat_us) ~ (estrutura + layout + log(densidade))^2, data = df_c1)
-m3 <- lm(log(query_lat_us) ~ estrutura * layout * log(densidade), data = df_c1)
-m4 <- lm(log(query_lat_us) ~ estrutura * layout * factor(densidade), data = df_c1)
+m1 <- lm(log(query_lat_us) ~ estrutura + layout + log(densidade), data = df_exp)
+m2 <- lm(log(query_lat_us) ~ (estrutura + layout + log(densidade))^2, data = df_exp)
+m3 <- lm(log(query_lat_us) ~ estrutura * layout * log(densidade), data = df_exp)
+m4 <- lm(log(query_lat_us) ~ estrutura * layout * factor(densidade), data = df_exp)
 
 comp_modelos <- tibble(
   Modelo   = c("m1: Aditivo log(N)", "m2: Interacoes duplas log(N)",
@@ -388,13 +388,13 @@ anova_m4 <- anova(m4) %>%
   mutate(
     Pct_Variacao = 100 * `Sum Sq` / sum(`Sum Sq`)
   )
-write_csv(anova_m4, file.path(dir_proc, "tabela_anova_c1.csv"))
+write_csv(anova_m4, file.path(dir_proc, "tabela_anova.csv"))
 kable(anova_m4, digits = 4,
-      caption = "Alocação de variação (ANOVA) de log(latência) na Campanha 1 (Modelo Fatorial 3 x 2 x 5).")
+      caption = "Alocação de variação (ANOVA) de log(latência) no Experimento Fatorial 3 x 2 x 5.")
 
 
 ## ----expoentes-complexidade---------------------------------------------------
-tab_expoentes <- df_c1 %>%
+tab_expoentes <- df_exp %>%
   group_by(estrutura, layout) %>%
   group_modify(~ {
     mod <- lm(log(query_lat_us) ~ log(densidade), data = .x)
@@ -409,7 +409,7 @@ tab_expoentes <- df_c1 %>%
   }) %>%
   ungroup()
 
-write_csv(tab_expoentes, file.path(dir_proc, "tabela_expoentes_c1.csv"))
+write_csv(tab_expoentes, file.path(dir_proc, "tabela_expoentes.csv"))
 kable(tab_expoentes, digits = 4,
       caption = "Expoente empírico de escalabilidade k (t ~ a * N^k) por Estrutura e Layout com IC 95%.")
 
@@ -454,14 +454,14 @@ diag_plot <- function(mod, ordem, titulo) {
                     theme = theme(plot.title = element_text(size = 11.5, face = "bold")))
 }
 
-diag_plot(m3, df_c1$ordem_execucao, "Diagnóstico de Resíduos — Modelo Contínuo Log-Log (m3: estrutura * layout * log(N))")
-diag_plot(m4, df_c1$ordem_execucao, "Diagnóstico de Resíduos — Modelo Fatorial Saturado (m4: estrutura * layout * factor(N))")
+diag_plot(m3, df_exp$ordem_execucao, "Diagnóstico de Resíduos — Modelo Contínuo Log-Log (m3: estrutura * layout * log(N))")
+diag_plot(m4, df_exp$ordem_execucao, "Diagnóstico de Resíduos — Modelo Fatorial Saturado (m4: estrutura * layout * factor(N))")
 
 
 ## ----predicao-n50k------------------------------------------------------------
 novos <- expand_grid(
-  estrutura = factor(c("Spatial Hash", "BVH", "QuadTree"), levels = levels(df_c1$estrutura)),
-  layout    = factor(c("AoS", "SoA"), levels = levels(df_c1$layout)),
+  estrutura = factor(c("Spatial Hash", "BVH", "QuadTree"), levels = levels(df_exp$estrutura)),
+  layout    = factor(c("AoS", "SoA"), levels = levels(df_exp$layout)),
   densidade = 50000
 )
 
@@ -479,22 +479,22 @@ kable(tab_pred, digits = 4,
 ## ----fig1-escalabilidade, fig.width=8.4, fig.height=4.0-----------------------
 p_fig1 <- ggplot() +
   geom_jitter(
-    data = df_c1,
+    data = df_exp,
     aes(x = densidade, y = query_lat_us, color = layout, shape = layout),
     width = 900, height = 0, alpha = 0.22, size = 1.1
   ) +
   geom_line(
-    data = res_c1,
+    data = res_exp,
     aes(x = densidade, y = lat_mean, color = layout, linetype = layout),
     linewidth = 0.9
   ) +
   geom_errorbar(
-    data = res_c1,
+    data = res_exp,
     aes(x = densidade, ymin = pmax(0, lat_mean - lat_ci95), ymax = lat_mean + lat_ci95, color = layout),
     width = 3200, linewidth = 0.6
   ) +
   geom_point(
-    data = res_c1,
+    data = res_exp,
     aes(x = densidade, y = lat_mean, color = layout, shape = layout),
     size = 2.5
   ) +
@@ -531,11 +531,11 @@ salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.4, height = 4.0)
 
 ## ----fig2-speedup-layout, fig.width=7.6, fig.height=4.2-----------------------
 # Anotacoes das medias geometricas por estrutura
-ann_gmean <- tab_gmean_c1 %>%
+ann_gmean <- tab_gmean %>%
   mutate(lbl = sprintf("%s (MG = %s)", estrutura, gsub("\\.", ",", sprintf("%.2fx", speedup_geom_global))))
 map_lbl <- setNames(ann_gmean$lbl, ann_gmean$estrutura)
 
-tab_sp_plot <- tab_speedup_c1 %>%
+tab_sp_plot <- tab_speedup %>%
   mutate(estrutura_lbl = factor(map_lbl[as.character(estrutura)], levels = ann_gmean$lbl))
 
 pal_lbl <- setNames(paleta_estrutura[as.character(ann_gmean$estrutura)], ann_gmean$lbl)
@@ -578,7 +578,7 @@ salvar_fig(p_fig2, "fig2_speedup_layout", width = 7.6, height = 4.2)
 
 
 ## ----fig3-hardware, fig.width=8.4, fig.height=5.6-----------------------------
-p3_l1 <- ggplot(res_c1, aes(x = densidade, y = l1m_q_mean, color = layout, shape = layout, linetype = layout)) +
+p3_l1 <- ggplot(res_exp, aes(x = densidade, y = l1m_q_mean, color = layout, shape = layout, linetype = layout)) +
   geom_line(linewidth = 0.85) +
   geom_errorbar(aes(ymin = pmax(0, l1m_q_mean - l1m_q_ci95), ymax = l1m_q_mean + l1m_q_ci95),
                 width = 3200, linewidth = 0.55) +
@@ -606,7 +606,7 @@ p3_l1 <- ggplot(res_c1, aes(x = densidade, y = l1m_q_mean, color = layout, shape
   ) +
   theme_artigo(9.8)
 
-p3_ins <- ggplot(res_c1, aes(x = densidade, y = ins_q_mean, color = layout, shape = layout, linetype = layout)) +
+p3_ins <- ggplot(res_exp, aes(x = densidade, y = ins_q_mean, color = layout, shape = layout, linetype = layout)) +
   geom_line(linewidth = 0.85) +
   geom_point(size = 2.3) +
   facet_wrap(~ estrutura, nrow = 1) +
@@ -639,7 +639,7 @@ salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.4, height = 5.6)
 
 
 ## ----fig4-build-vs-query, fig.width=7.8, fig.height=4.3-----------------------
-df_frame100k_raw <- df_c1 %>%
+df_frame100k_raw <- df_exp %>%
   filter(densidade == 100000) %>%
   mutate(
     cenario     = paste0(estrutura, " (", layout, ")"),
@@ -764,7 +764,7 @@ p_fig5 <- ggplot(anova_plot, aes(x = Pct_Variacao, y = Termo_lbl)) +
                      expand = expansion(mult = c(0, 0.02)),
                      labels = function(x) paste0(x, "%")) +
   labs(
-    title    = "Alocação de Variação de log(Latência) — Campanha 1 (Fatorial 3 × 2 × 5)",
+    title    = "Alocação de Variação de log(Latência) — Fatorial 3 × 2 × 5",
     subtitle = "Gráfico de pontos de Cleveland: percentual da Soma de Quadrados Total explicada (ANOVA)",
     x        = "Fração da variação total explicada (%)",
     y        = NULL

@@ -31,14 +31,14 @@
 \end{frame}
 
 % ======================================================================
-\section{Etapas 1 e 2: Motivação, Feedback e Evolução}
+\section{Problema e Hipóteses}
 % ======================================================================
 
-\begin{frame}{Etapa 1: Problema, Layout de Cache e Hipóteses}
+\begin{frame}{Motivação, Layout de Cache e Hipóteses}
   \footnotesize
   \begin{itemize}
     \item \textbf{Motores 2D a 60~FPS (16,67~ms/quadro):} consultas espaciais com dezenas de milhares de entidades exigem \textit{QuadTree}, \textit{BVH} ou \textit{Spatial Hash}, mas o \textit{Memory Wall} faz o layout de memória pesar tanto quanto o algoritmo.
-    \item \textbf{Técnica (Jain, Cap.~3):} \textbf{Medição direta} em hardware real (efeitos de cache, \textit{prefetcher} e AVX2 são difíceis de calibrar em simuladores; SimGrid foca sistemas distribuídos).
+    \item \textbf{Técnica (Jain, Cap.~3):} \textbf{Medição direta} em hardware real (cache L1/L2, \textit{prefetcher} e AVX2 são difíceis de calibrar em simuladores; SimGrid foca sistemas distribuídos).
   \end{itemize}
 
   \vspace{0.08cm}
@@ -68,34 +68,15 @@
   \end{exampleblock}
 \end{frame}
 
-\begin{frame}{Etapa 2: Entrega Parcial e 5 Problemas Corrigidos}
-  \begin{block}{O que Fizemos na Etapa 2 (Novembro)}
-    \footnotesize
-    Migração para \textit{bare-metal} (Ubuntu 24.04, Intel i7-12700H), 540 rodadas com \texttt{perf stat}. Resultados iniciais apontavam \textit{Spatial Hash} (SoA) $6{,}3\times$ à frente da \textit{QuadTree} (AoS).
-  \end{block}
-
-  \vspace{0.15cm}
-  \begin{alertblock}{Feedback em Aula e Auditoria: Falhas Corrigidas na Etapa 3}
-    \footnotesize
-    \begin{enumerate}
-      \item \textbf{Confundimento de fatores:} o layout estava aninhado na estrutura (só existiam \textit{QuadTree} AoS, \textit{BVH} AoS e \textit{Spatial Hash} SoA).
-      \item \textbf{BVH linear:} a \texttt{BVHContiguous} fazia varredura $O(N)$ sem árvore de AABBs.
-      \item \textbf{Bug na QuadTree (\textit{Done Incorrectly}):} fronteiras inclusivas duplicavam \texttt{matches} em 37 de 180 cenários.
-      \item \textbf{Coleta contaminada:} laços sequenciais sem randomização, sem \textit{warm-up} e cronômetro misturando \textit{build} + \textit{query}.
-      \item \textbf{Ruído no \texttt{perf}:} 42\% dos \texttt{llc\_miss\_pct} zerados e bimodalidade de IPC por migração entre P-cores e E-cores.
-    \end{enumerate}
-  \end{alertblock}
-\end{frame}
-
 % ======================================================================
-\section{Etapa 3: Metodologia, Controle e DoE}
+\section{Metodologia, Ambiente e Projeto Experimental}
 % ======================================================================
 
-\begin{frame}{Novo SUT Cruzado, Ambiente e Controle Experimental}
+\begin{frame}{Sistema Sob Teste, Ambiente Físico e Controle}
   \footnotesize
   \begin{itemize}
-    \item \textbf{3 estruturas reais nos 2 layouts (AoS 64~B e SoA)} com topologia idêntica: \textbf{\textit{Spatial Hash}} (CSR contíguo $25 \times 25$), \textbf{\textit{BVH}} (árvore binária de AABBs iterativa, folhas $\le 32$) e \textbf{\textit{QuadTree}} (partição disjunta, \texttt{maxDepth = 16}).
-    \item \textbf{Validação \textit{Done Correctly}:} \texttt{validar\_corretude.sh} compara todas as 6 combinações contra \textbf{\textit{Brute-Force}} $\Rightarrow$ \textbf{100\% de concordância} nas 1.230 execuções.
+    \item \textbf{3 estruturas reais cruzadas nos 2 layouts (AoS 64~B e SoA)} com topologia idêntica (corrigindo o aninhamento da entrega parcial): \textbf{\textit{Spatial Hash}} (CSR $25 \times 25$), \textbf{\textit{BVH}} (árvore binária de AABBs iterativa, folhas $\le 32$) e \textbf{\textit{QuadTree}} (partição disjunta, \texttt{maxDepth = 16}).
+    \item \textbf{Validação \textit{Done Correctly}:} \texttt{validar\_corretude.sh} confere todas as 6 combinações contra \textbf{\textit{Brute-Force}} $\Rightarrow$ \textbf{100\% de concordância} em \texttt{matches}.
   \end{itemize}
 
   \vspace{0.1cm}
@@ -112,14 +93,14 @@
 
 \begin{frame}{Projeto Experimental (DoE) e Diagnósticos i.i.d.}
   \footnotesize
-  Fluxo dos 5 passos: \textbf{1.~DoE em R} $\rightarrow$ \textbf{2.~Coleta \textit{tidy}} $\rightarrow$ \textbf{3.~Auditoria} $\rightarrow$ \textbf{4.~4-Plots no Caderno} $\rightarrow$ \textbf{5.~Análise e Modelos}.
+  Fluxo reprodutível: \textbf{1.~DoE em R} $\rightarrow$ \textbf{2.~Coleta \textit{tidy}} $\rightarrow$ \textbf{3.~Auditoria} $\rightarrow$ \textbf{4.~4-Plots no Caderno} $\rightarrow$ \textbf{5.~Análise e Modelos}.
 
   \vspace{0.12cm}
-  \begin{block}{Piloto + Campanha Principal (1.230 execuções aleatorizadas)}
+  \begin{block}{Fatorial Completo Cruzado $3 \times 2 \times 5$ (930 execuções aleatorizadas)}
     \scriptsize
     \begin{itemize}
-      \item \textbf{Piloto (300 rodadas, $3 \times 2 \times 5 \times 10$):} CV máx. de \textbf{7,16\%}; fórmula de Jain ($\pm 5\%$, IC~95\%) pediu $n_{\max} = 8$. Fixamos \textbf{$r = 31$} para atender $n > 30$ do \textit{Speedup-Test}.
-      \item \textbf{Campanha Principal (930 rodadas, $3 \times 2 \times 5 \times 31$):} evoluímos de $3 \times 2 \times 3$ para \textbf{5 densidades} ($1\text{k}, 3\text{k}, 10\text{k}, 30\text{k}, 100\text{k}$), $R = 25$, uniforme, ordem global aleatorizada e pareamento por semente (\textit{blocking}).
+      \item \textbf{Fatores:} 3 Estruturas $\times$ 2 Layouts (AoS, SoA) $\times$ 5 Densidades ($1\text{k}, 3\text{k}, 10\text{k}, 30\text{k}, 100\text{k}$), distribuição uniforme, $R = 25$, ordem global aleatorizada e pareamento por semente (\textit{blocking}).
+      \item \textbf{Dimensionamento de réplicas:} estudo piloto de 300 rodadas (CV máx. \textbf{7,16\%}) pediu $n_{\max} = 8$ pela fórmula de Jain ($\pm 5\%$, IC~95\%); fixamos \textbf{$r = 31$} para satisfazer $n > 30$ do \textit{Speedup-Test}.
     \end{itemize}
   \end{block}
 
@@ -127,7 +108,7 @@
   \begin{exampleblock}{Caderno Literário (\texttt{.Rmd} + \texttt{analise\_desempenho.R}) e 4-Plots NIST}
     \scriptsize
     \begin{itemize}
-      \item 4-Plots (Sequência, Lag-1, Histograma, QQ-plot) e resíduos mantidos \textbf{exclusivamente no caderno}: séries planas sem deriva, $r_{\text{lag 1}} \le 0{,}103$ e distribuições unimodais (fim da bimodalidade P/E-core).
+      \item 4-Plots (Sequência, Lag-1, Histograma, QQ-plot) e resíduos mantidos \textbf{exclusivamente no caderno}: séries planas sem deriva, $r_{\text{lag 1}} \le 0{,}103$ e distribuições unimodais.
       \item Leve cauda à direita típica de SO real $\Rightarrow$ combinamos Média/IC~95\%, Mediana/SIQR, \textit{blocking} pareado, \textit{Speedup-Test} e Média Geométrica (Fleming \& Wallace).
     \end{itemize}
   \end{exampleblock}
@@ -198,7 +179,7 @@
 \end{frame}
 
 % ======================================================================
-\section{Discussão, Conclusões e Uso de IA}
+\section{Conclusões, Limitações e Uso de IA}
 % ======================================================================
 
 \begin{frame}{Limitações e Recomendações Práticas}

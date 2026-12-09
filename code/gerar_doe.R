@@ -6,7 +6,7 @@
 #
 # Gera projetos fatoriais completos cruzados, balanceados e aleatorizados:
 #   1. Piloto       : 3 x 2 x 5 x 10 = 300 execucoes (para dimensionar n - Jain Cap. 13)
-#   2. Campanha 1   : 3 x 2 x 5 x 31 = 930 execucoes (Escalabilidade & Layout AoS vs SoA)
+#   2. Experimento  : 3 x 2 x 5 x 31 = 930 execucoes (Escalabilidade & Layout AoS vs SoA)
 # ==============================================================================
 
 suppressPackageStartupMessages({
@@ -52,7 +52,7 @@ gerar_projeto <- function(estruturas, layouts, densidades, dists, raios,
   grid_rand
 }
 
-passes_camp1 <- c("1000" = 25L, "3000" = 15L, "10000" = 8L, "30000" = 4L, "100000" = 2L)
+passes_padrao <- c("1000" = 25L, "3000" = 15L, "10000" = 8L, "30000" = 4L, "100000" = 2L)
 
 # 1. Projeto Piloto (r = 10 replicacoes)
 piloto <- gerar_projeto(
@@ -63,12 +63,12 @@ piloto <- gerar_projeto(
   raios       = c(25),
   replicacoes = 10L,
   seed_doe    = 202601L,
-  passes_map  = passes_camp1
+  passes_map  = passes_padrao
 )
 write_csv(piloto, file.path(doe_dir, "projeto_piloto.csv"))
 
-# 2. Campanha 1 — Fatorial Completo Cruzado 3 x 2 x 5 (r = 31 replicacoes -> n > 30 p/ Speedup-Test)
-camp1 <- gerar_projeto(
+# 2. Projeto Experimental — Fatorial Completo Cruzado 3 x 2 x 5 (r = 31 replicacoes -> n > 30 p/ Speedup-Test)
+experimento <- gerar_projeto(
   estruturas  = c("quadtree", "bvh", "spatial_hash"),
   layouts     = c("aos", "soa"),
   densidades  = c(1000, 3000, 10000, 30000, 100000),
@@ -76,10 +76,10 @@ camp1 <- gerar_projeto(
   raios       = c(25),
   replicacoes = 31L,
   seed_doe    = 202602L,
-  passes_map  = passes_camp1
+  passes_map  = passes_padrao
 )
-write_csv(camp1, file.path(doe_dir, "projeto_campanha1.csv"))
+write_csv(experimento, file.path(doe_dir, "projeto_experimental.csv"))
 
 cat(sprintf("[OK] Projetos experimentais randomizados salvos em %s:\n", doe_dir))
-cat(sprintf("  - projeto_piloto.csv    : %d execucoes (3 x 2 x 5 x 10)\n", nrow(piloto)))
-cat(sprintf("  - projeto_campanha1.csv : %d execucoes (3 x 2 x 5 x 31)\n", nrow(camp1)))
+cat(sprintf("  - projeto_piloto.csv       : %d execucoes (3 x 2 x 5 x 10)\n", nrow(piloto)))
+cat(sprintf("  - projeto_experimental.csv : %d execucoes (3 x 2 x 5 x 31)\n", nrow(experimento)))

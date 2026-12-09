@@ -79,7 +79,7 @@ echo "[2/4] Registrando metadados automaticos da plataforma em $META_TXT..."
 } > "$META_TXT"
 
 # 4. Loop de execucao lendo o CSV do projeto experimental
-echo "[3/4] Executando campanha experimental (perf stat --delay=-1 --control=fifo)..."
+echo "[3/4] Executando experimento controlado (perf stat --delay=-1 --control=fifo)..."
 python3 - "$DOE_CSV" "$OUT_CSV" "$SCRIPT_DIR/benchmark" "$CPU_ID" << 'EOF'
 import csv
 import datetime

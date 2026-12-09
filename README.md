@@ -14,7 +14,7 @@ O estudo segue rigorosamente o fluxo metodológico da disciplina (Jain, SMPE, ER
 
 1. **1º Projeto Experimental (`code/gerar_doe.R` $\rightarrow$ `doe/*.csv`):**
    - **Piloto:** fatorial completo cruzado $3 \times 2 \times 5 \times 10 = 300$ execuções aleatorizadas para dimensionar $n$ (Jain, Cap. 13).
-   - **Campanha Principal (Escalabilidade e Isolamento de Layout):** fatorial completo cruzado $3 \times 2 \times 5 \times 31 = 930$ execuções aleatorizadas (1.230 execuções no total com o piloto):
+   - **Experimento Fatorial (Escalabilidade e Isolamento de Layout):** fatorial completo cruzado $3 \times 2 \times 5 \times 31 = 930$ execuções aleatorizadas (1.230 execuções no total com o piloto):
      - *Estrutura Espacial (3):* `Spatial Hash` (grade uniforme contígua CSR), `BVH` (árvore real de AABBs em vetor contíguo) e `QuadTree` (particionamento disjunto).
      - *Layout de Memória (2):* `AoS` (entidades de 64 B = 1 linha de cache) vs. `SoA` (vetores paralelos `posX[]`/`posY[]`), **cruzado em todas as 3 estruturas** com topologia idêntica.
      - *Densidade $N$ (5):* `1.000`, `3.000`, `10.000`, `30.000`, `100.000` (Raio = 25, distribuição Uniforme).
@@ -39,11 +39,11 @@ etapa3/
 │   └── analise_desempenho.R           # Script R executável extraído do caderno (tangle via knitr::purl)
 ├── doe/
 │   ├── projeto_piloto.csv
-│   └── projeto_campanha1.csv
+│   └── projeto_experimental.csv
 ├── data/
 │   ├── piloto_raw.csv                 # Logs brutos tidy (300 execuções) + *_metadata.txt
-│   ├── campanha1_raw.csv              # Logs brutos tidy (930 execuções) + *_metadata.txt
-│   └── processed/                     # Tabelas estatísticas geradas pelo caderno .Rmd
+│   ├── experimento_raw.csv            # Logs brutos tidy (930 execuções) + *_metadata.txt
+│   └── processed/                     # Tabelas estatísticas geradas pelo caderno .Rmd / .R
 ├── notebook/
 │   ├── caderno_laboratorio.Rmd        # Caderno de laboratório em Programação Literária
 │   └── caderno_laboratorio.html       # Versão renderizada auditável
@@ -71,7 +71,7 @@ etapa3/
 Rscript code/gerar_doe.R
 ```
 
-### 3. Executar as Campanhas Controladas em Linux Bare-Metal
+### 3. Executar o Experimento Controlado em Linux Bare-Metal
 *(Opcional com privilégios de superusuário para fixar governor e desativar Turbo Boost antes da execução:)*
 ```bash
 sudo sysctl -w kernel.perf_event_paranoid=-1
@@ -79,10 +79,10 @@ sudo cpupower -c 0 frequency-set -g performance
 echo 1 | sudo tee /sys/devices/system/cpu/intel_pstate/no_turbo
 ```
 
-Execução das campanhas:
+Execução do piloto e do experimento fatorial:
 ```bash
 ./code/executar_experimentos.sh doe/projeto_piloto.csv data/piloto_raw.csv 0
-./code/executar_experimentos.sh doe/projeto_campanha1.csv data/campanha1_raw.csv 0
+./code/executar_experimentos.sh doe/projeto_experimental.csv data/experimento_raw.csv 0
 ```
 
 ### 4. Reproduzir Análises, Tabelas e Todos os 5 Gráficos em R
