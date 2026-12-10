@@ -1,7 +1,7 @@
 \documentclass{beamer}
 
 \usepackage[T1]{fontenc}
-\usepackage[brazil]{babel}
+\usepackage[brazilian]{babel}
 \usepackage[utf8]{inputenc}
 \usepackage{booktabs}
 \usepackage{graphicx}
@@ -18,8 +18,10 @@
 
 \subtitle{Impacto da localidade de cache e do layout de memória (AoS vs. SoA) em estruturas espaciais 2D em C++}
 
+\date{Dezembro de 2026}
+
 \author{Guilherme Martins Mulazzani}
-\institute{Instituto de Informática --- UFRGS}
+\institute{Instituto de Informática --- UFRGS\\\texttt{guilherme.mulazzani@inf.ufrgs.br}}
 
 \begin{document}
 
@@ -66,7 +68,7 @@
     \begin{itemize}
       \item Intel Core Ultra 9 185H (L1d 48~KB/P-core, L2 18~MiB, L3 24~MiB), 30~GiB RAM, Ubuntu Linux (Kernel \texttt{7.0.0}) e \texttt{g++ 15.2.0} (\texttt{-O2 -std=c++17 -march=native}).
       \item Afinidade fixa no P-core~0 (\texttt{taskset -c 0}), \textit{governor} \texttt{performance} e Turbo desativado (\texttt{no\_turbo = 1}), mantendo o clock em \textbf{2.300~MHz} em 99,5\% das rodadas.
-      \item \texttt{perf stat --delay=-1 --control=fifo} ativa eventos \texttt{cpu\_core/*} apenas no laço de consultas após 500 consultas de \textit{warm-up} (100\% ativos), separando \texttt{build\_us} de \texttt{query\_lat\_us}.
+      \item \texttt{perf stat -{-}delay=-1 -{-}control=fifo} ativa eventos \texttt{cpu\_core/*} apenas no laço de consultas após 500 consultas de \textit{warm-up} (100\% ativos), separando \texttt{build\_us} de \texttt{query\_lat\_us}.
     \end{itemize}
   \end{block}
 \end{frame}
