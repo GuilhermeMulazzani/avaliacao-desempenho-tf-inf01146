@@ -1,42 +1,32 @@
 # INF01146: Avaliação de Desempenho de Sistemas Computacionais (Etapa 3)
 
-**Aluno:** Guilherme Martins Mulazzani  
-**Professor:** Lucas Mello Schnorr  
-**Instituição:** Instituto de Informática, UFRGS
+Aluno: Guilherme Martins Mulazzani  
+Professor: Lucas Mello Schnorr  
+Instituição: Instituto de Informática, UFRGS
 
----
+## Visão geral
 
-## Visão Geral
+Arquivos do Trabalho Final de INF01146 sobre o impacto da localidade de cache e do layout de memória (AoS vs. SoA) no desempenho de estruturas espaciais 2D em C++.
 
-Este repositório reúne todos os arquivos reprodutíveis do Trabalho Final de INF01146: **Impacto da Localidade de Cache e do Layout de Memória (AoS vs. SoA) no Desempenho de Estruturas Espaciais 2D em C++**.
+O experimento cruza três estruturas espaciais (`Spatial Hash` em grade CSR contígua, `BVH` de AABBs em vetor linear e `QuadTree` com particionamento disjunto) com dois layouts (`AoS` de 64 B por entidade e `SoA` com vetores paralelos `posX[]`/`posY[]`) em cinco densidades (`1.000`, `3.000`, `10.000`, `30.000` e `100.000`, com raio 25 e distribuição uniforme).
 
-O projeto segue o fluxo experimental da disciplina (Jain, SMPE, ERAD/RS 2020 e tidyverse):
+O fluxo está dividido em três etapas:
 
-1. **1º Projeto Experimental (`code/gerar_doe.R` $\rightarrow$ `doe/*.csv`):**
-   - **Piloto:** fatorial completo cruzado $3 \times 2 \times 5 \times 10 = 300$ execuções aleatorizadas para dimensionar $n$ (Jain, Cap. 13).
-   - **Experimento Fatorial (Escalabilidade e Isolamento de Layout):** fatorial completo cruzado $3 \times 2 \times 5 \times 31 = 930$ execuções aleatorizadas (1.230 execuções no total com o piloto):
-     - *Estrutura Espacial (3):* `Spatial Hash` (grade uniforme contígua CSR), `BVH` (árvore real de AABBs em vetor contíguo) e `QuadTree` (particionamento disjunto).
-     - *Layout de Memória (2):* `AoS` (entidades de 64 B = 1 linha de cache) vs. `SoA` (vetores paralelos `posX[]`/`posY[]`), **cruzado em todas as 3 estruturas** com topologia idêntica.
-     - *Densidade $N$ (5):* `1.000`, `3.000`, `10.000`, `30.000`, `100.000` (Raio = 25, distribuição Uniforme).
-2. **2º Execução Experimental Controlada (`code/executar_experimentos.sh` $\rightarrow$ `data/*_raw.csv`):**
-   - Afinidade fixa em um único P-core (`taskset -c 0`), registro automático de metadados de HW/SW (`*_metadata.txt`) e frequência instantânea (`cpu_freq_khz`) por execução.
-   - Contadores de hardware (`cpu_core/*`) capturados via `perf stat --delay=-1 --control=fifo` ativados **exclusivamente** no laço de consultas após *warm-up* descartado (100% ativo, zero multiplexação), separando `build_us` e `query_lat_us`.
-3. **3º–5º Auditoria, 4-Plots i.i.d. e Análise Literária (`notebook/caderno_laboratorio.Rmd`):**
-   - Caderno de laboratório em R Markdown contendo auditoria de corretude (*Done Correctly*), 4-Plots do NIST (*Sequência*, *Defasagem Lag-1*, *Histograma*, *QQ-plot*), *blocking* pareado, *Speedup-Test* (Touati et al., 2012), média geométrica (Fleming & Wallace, 1986), modelos lineares múltiplos em escala log-log, diagnóstico de resíduos, parcimônia e geração automática de todas as figuras e tabelas.
+1. Projeto experimental (`code/gerar_doe.R`, saída em `doe/*.csv`): gera o piloto ($3 \times 2 \times 5 \times 10 = 300$ execuções aleatorizadas para dimensionar $n$) e o fatorial completo ($3 \times 2 \times 5 \times 31 = 930$ execuções; 1.230 no total).
+2. Execução controlada (`code/executar_experimentos.sh`, saída em `data/*_raw.csv`): fixa o processo no P-core 0 (`taskset -c 0`), grava metadados da máquina (`*_metadata.txt`) e frequência por execução (`cpu_freq_khz`), e coleta contadores `cpu_core/*` via `perf stat --delay=-1 --control=fifo` apenas no laço de consultas após o *warm-up* (100% ativo, sem multiplexação), medindo `build_us` e `query_lat_us` separadamente.
+3. Análise e figuras (`notebook/caderno_laboratorio.Rmd`): confere corretude (*Done Correctly*), verifica independência com 4-Plots do NIST, calcula *blocking* pareado, *Speedup-Test* (Touati, Worms & Briais, 2013), média geométrica (Fleming & Wallace, 1986), regressão linear em escala log-log e gera as tabelas e figuras do relatório.
 
----
-
-## Estrutura do Diretório
+## Estrutura do diretório
 
 ```text
 etapa3/
-├── README.md                          # Este guia de reprodutibilidade
+├── README.md                          # Instruções de reprodução
 ├── code/
-│   ├── benchmark.cpp                  # SUT em C++17 (QuadTree, BVH real, Spatial Hash, BruteForce; AoS e SoA)
-│   ├── validar_corretude.sh           # Validação 100% exata de matches contra Brute-Force
+│   ├── benchmark.cpp                  # Benchmark em C++17 (QuadTree, BVH, Spatial Hash, BruteForce; AoS e SoA)
+│   ├── validar_corretude.sh           # Confere igualdade de matches contra Brute-Force
 │   ├── gerar_doe.R                    # Geração dos projetos experimentais aleatorizados (CSV)
 │   ├── executar_experimentos.sh       # Runner controlado com taskset, perf --control e metadados
-│   ├── analise_desempenho.R           # Script R executável correspondente ao caderno
+│   ├── analise_desempenho.R           # Script R correspondente ao caderno
 │   └── gerar_diagrama_layouts.R       # Geração do diagrama conceitual AoS vs. SoA (fig0)
 ├── doe/
 │   ├── projeto_piloto.csv
@@ -46,33 +36,31 @@ etapa3/
 │   ├── experimento_raw.csv            # Logs brutos tidy (930 execuções) + *_metadata.txt
 │   └── processed/                     # Tabelas estatísticas geradas pelo caderno .Rmd / .R
 ├── notebook/
-│   ├── caderno_laboratorio.Rmd        # Caderno de laboratório em Programação Literária
-│   └── caderno_laboratorio.html       # Versão renderizada auditável
-├── graphics/                          # 5 figuras de resultados em escala linear a partir de (0,0) + diagrama fig0 (PDF + PNG 600 DPI)
+│   ├── caderno_laboratorio.Rmd        # Caderno de laboratório em R Markdown
+│   └── caderno_laboratorio.html       # Versão HTML renderizada
+├── graphics/                          # Figuras do relatório e slides (PDF vetorial e PNG 600 DPI)
 ├── report/
 │   ├── relatorio_final.tex            # Artigo final no template ACM (acmsmall)
-│   ├── referencias.bib                # Referências bibliográficas verificadas (BibTeX)
-│   ├── acmart.cls                     # Classe oficial ACM Primary Article Template v2.14
-│   └── ACM-Reference-Format.bst       # Estilo bibliográfico oficial da ACM
+│   ├── referencias.bib                # Base bibliográfica (BibTeX)
+│   ├── acmart.cls                     # Classe ACM Primary Article Template v2.14
+│   └── ACM-Reference-Format.bst       # Estilo bibliográfico da ACM
 └── slides/
-    └── apresentacao_final.tex         # Slides da apresentação no tema Beamer oficial do INF-UFRGS (\usetheme{Inf})
+    └── apresentacao_final.tex         # Slides no tema Beamer do INF-UFRGS (\usetheme{Inf})
 ```
 
----
+## Como reproduzir
 
-## Como Reproduzir
-
-### 1. Validar Corretude do Benchmark
+### 1. Validar corretude do benchmark
 ```bash
 ./code/validar_corretude.sh
 ```
 
-### 2. Gerar os Projetos Experimentais Randomizados (DoE)
+### 2. Gerar os projetos experimentais (DoE)
 ```bash
 Rscript code/gerar_doe.R
 ```
 
-### 3. Executar o Experimento Controlado em Linux Bare-Metal
+### 3. Executar o experimento em Linux bare-metal
 Configuração aplicada antes das coletas para travar o P-core 0 em 2.300 MHz (sem Turbo Boost) e liberar os contadores do `perf`:
 ```bash
 sudo sysctl -w kernel.perf_event_paranoid=-1
@@ -86,7 +74,7 @@ Execução do piloto e do experimento fatorial:
 ./code/executar_experimentos.sh doe/projeto_experimental.csv data/experimento_raw.csv 0
 ```
 
-### 4. Reproduzir Análises, Tabelas e Todos os Gráficos em R
+### 4. Rodar análises e gerar figuras em R
 Via scripts R direto no terminal (sem depender de Pandoc / RStudio):
 ```bash
 Rscript code/analise_desempenho.R
@@ -97,16 +85,15 @@ Ou renderizando o caderno completo em HTML:
 Rscript -e "rmarkdown::render('notebook/caderno_laboratorio.Rmd')"
 ```
 
-### 5. Compilar o Relatório ACM e os Slides Beamer (LaTeX)
-No Overleaf, envie `report/` junto com `graphics/` para o relatório ACM (`pdfLaTeX`). Para os slides (`slides/apresentacao_final.tex`), utilize o projeto modelo Beamer oficial do INF-UFRGS (`\usetheme{Inf}`) no Overleaf com a pasta `graphics/` ao lado. Para compilar o relatório localmente no Ubuntu/Debian:
+### 5. Compilar o relatório ACM e os slides Beamer
+No Overleaf, envie `report/` junto com `graphics/` para o relatório ACM (`pdfLaTeX`). Para os slides (`slides/apresentacao_final.tex`), utilize o modelo Beamer do INF-UFRGS (`\usetheme{Inf}`) no Overleaf com a pasta `graphics/` ao lado. Para compilar o relatório localmente no Ubuntu/Debian:
 ```bash
 sudo apt install texlive-latex-recommended texlive-latex-extra texlive-fonts-extra texlive-lang-portuguese texlive-pictures
 
-# Relatório final (ACM acmsmall)
 cd report && pdflatex relatorio_final.tex && bibtex relatorio_final && pdflatex relatorio_final.tex && pdflatex relatorio_final.tex && cd ..
 ```
 
-### 6. Empacotar Entrega no Formato `.tgz`
+### 6. Empacotar entrega (.tgz)
 ```bash
 tar -czvf entrega_etapa3_guilhermeMulazzani.tgz etapa3/
 ```

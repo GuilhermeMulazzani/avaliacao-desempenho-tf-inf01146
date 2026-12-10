@@ -1,18 +1,7 @@
-// =============================================================================
-// UFRGS - Instituto de Informatica - INF01146 (Avaliacao de Desempenho)
-// Trabalho Final - Etapa 3
+// INF01146 - Benchmark C++ de estruturas espaciais 2D (AoS 64B vs. SoA)
 // Autor: Guilherme Martins Mulazzani
-//
-// Benchmark C++ para avaliacao de estruturas de dados espaciais 2D
-// cruzadas com layouts de memoria AoS (Array of Structures, 64B/entidade)
-// vs. SoA (Structure of Arrays, vetores paralelos contiguos).
-//
-// Estruturas: quadtree, bvh (real com AABBs), spatial_hash (CSR), bruteforce
-// Layouts:    aos, soa
-// Distribs:   uniform, clustered
-// Suporte a:  warm-up, separacao build/query e controle nativo de perf stat
-//             (--delay=-1 --control=fifo:ctl,ack).
-// =============================================================================
+// Estruturas: quadtree, bvh (AABBs), spatial_hash (CSR), bruteforce
+// Suporta warm-up, separacao build/query e controle de perf stat via FIFO.
 
 #include <algorithm>
 #include <chrono>
@@ -30,13 +19,13 @@
 #include <unistd.h>
 #include <vector>
 
-// Definicao de Entidades (64 bytes = 1 linha de cache no layout AoS)
+// Entidades (64 bytes = 1 linha de cache no layout AoS)
 struct alignas(64) EntityAoS {
     // Campos quentes (acessados na consulta espacial)
     float x;
     float y;
     int32_t id;
-    // Campos frios tipicos de um motor de jogos (fisica, render, IA, estado)
+    // Campos frios (fisica, render, estado)
     float vx, vy, ax, ay;
     float mass, radius, hp, rot, scale;
     uint32_t flags, team, state, tag;
@@ -351,7 +340,7 @@ public:
     }
 };
 
-// Estrutura 2: BVH Real Contigua com AABBs (Top-Down mediana no maior eixo)
+// Estrutura 2: BVH contigua com AABBs (top-down pela mediana no maior eixo)
 static constexpr int BVH_MAX_LEAF = 32;
 
 struct BVHNode {
@@ -632,7 +621,7 @@ public:
     }
 };
 
-// Geracao de Workload (Uniforme vs. Clustered/Agrupado)
+// Geracao de workload (uniforme ou clustered)
 static void generateWorkload(int n, int numQueries, float worldSize,
                              const std::string& distType, uint32_t seed,
                              std::vector<EntityAoS>& ents,
@@ -657,7 +646,7 @@ static void generateWorkload(int n, int numQueries, float worldSize,
             qy[i] = uni(gen);
         }
     } else if (distType == "clustered") {
-        // 8 centros de aglomeracao (simula batalhas/grupos em um mapa de jogo)
+        // 8 centros de aglomeracao
         constexpr int K = 8;
         std::uniform_real_distribution<float> centerDist(80.0f, worldSize - 80.0f);
         float cx[K], cy[K];
@@ -682,7 +671,7 @@ static void generateWorkload(int n, int numQueries, float worldSize,
                        1.0f, 1.0f, 100.0f, 0.0f, 1.0f,
                        1u, static_cast<uint32_t>(i & 3), 0u, static_cast<uint32_t>(i)};
         }
-        // Consultas focadas nas entidades (percepcao/colisao de agentes ativos)
+        // Consultas centradas nas entidades
         std::uniform_int_distribution<int> pickEnt(0, n - 1);
         std::normal_distribution<float> jitter(0.0f, 5.0f);
         for (int i = 0; i < numQueries; ++i) {
@@ -695,7 +684,6 @@ static void generateWorkload(int n, int numQueries, float worldSize,
     }
 }
 
-// Funcao Principal
 int main(int argc, char* argv[]) {
     std::string estrutura = "spatial_hash"; // quadtree | bvh | spatial_hash | bruteforce
     std::string layout    = "soa";          // aos | soa
@@ -805,7 +793,7 @@ int main(int argc, char* argv[]) {
     const int64_t totalQueriesExecuted = static_cast<int64_t>(numQueries) * passes;
     const double queryLatUs = queryTotalUs / static_cast<double>(totalQueriesExecuted);
 
-    // Saida CSV limpa
+    // build_us,query_total_us,query_lat_us,total_queries,matches
     std::cout << std::fixed << std::setprecision(6)
               << buildUs << ","
               << queryTotalUs << ","

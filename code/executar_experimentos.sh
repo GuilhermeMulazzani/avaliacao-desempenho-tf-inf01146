@@ -1,14 +1,6 @@
 #!/bin/bash
-# ==============================================================================
-# UFRGS - INF01146: Avaliacao de Desempenho de Sistemas Computacionais
-# Passo 2 do Fluxo Experimental: Execucao Controlada -> Logs CSV Tidy + Metadados
-# Autor: Guilherme Martins Mulazzani
-#
-# Uso:
-#   ./executar_experimentos.sh <projeto_doe.csv> <saida_raw.csv> [cpu_id]
-# Exemplo:
-#   ./executar_experimentos.sh ../doe/projeto_piloto.csv ../data/piloto_raw.csv 0
-# ==============================================================================
+# Executa um projeto DoE em CSV com taskset + perf stat e salva logs e metadados.
+# Uso: ./executar_experimentos.sh <projeto_doe.csv> <saida_raw.csv> [cpu_id=0]
 set -euo pipefail
 
 if [ "$#" -lt 2 ]; then
@@ -26,28 +18,19 @@ mkdir -p "$OUT_DIR"
 OUT_CSV="$(realpath -m "$OUT_CSV")"
 META_TXT="${OUT_CSV%.csv}_metadata.txt"
 
-echo "=================================================================="
-echo "  INF01146 - EXECUCAO CONTROLADA DE EXPERIMENTOS (ETAPA 3)"
-echo "=================================================================="
-echo "  Projeto DoE : $DOE_CSV"
-echo "  Log CSV     : $OUT_CSV"
-echo "  Metadados   : $META_TXT"
-echo "  P-core fixo : CPU $CPU_ID (via taskset)"
-echo "=================================================================="
+echo "Executando $DOE_CSV -> $OUT_CSV (CPU $CPU_ID)"
 
-# Compilacao reproduzivel
-echo "[1/4] Compilando benchmark.cpp com g++ -O2 -Wall -Wextra -std=c++17 -march=native..."
+echo "Compilando benchmark.cpp..."
 g++ -O2 -Wall -Wextra -std=c++17 -march=native "$SCRIPT_DIR/benchmark.cpp" -o "$SCRIPT_DIR/benchmark"
 
-# Tentativa nao-interativa de aplicar controles privilegiados (se sudo sem senha)
+# Aplica governor performance, desativa turbo e libera perf se houver sudo -n
 if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
   sudo -n cpupower -c "$CPU_ID" frequency-set -g performance >/dev/null 2>&1 || true
   echo 1 | sudo -n tee /sys/devices/system/cpu/intel_pstate/no_turbo >/dev/null 2>&1 || true
   sudo -n sysctl -w kernel.perf_event_paranoid=-1 >/dev/null 2>&1 || true
 fi
 
-# Registro automatico de metadados da plataforma
-echo "[2/4] Registrando metadados automaticos da plataforma em $META_TXT..."
+echo "Gravando metadados em $META_TXT..."
 {
   echo "=== METADADOS AUTOMATICOS DA PLATAFORMA (INICIO) ==="
   echo "timestamp_inicio: $(date -Iseconds)"
@@ -78,8 +61,7 @@ echo "[2/4] Registrando metadados automaticos da plataforma em $META_TXT..."
   ldd "$SCRIPT_DIR/benchmark"
 } > "$META_TXT"
 
-# Loop de execucao lendo o CSV do projeto experimental
-echo "[3/4] Executando experimento controlado (perf stat --delay=-1 --control=fifo)..."
+echo "Rodando experimento com perf stat (--delay=-1 --control=fifo)..."
 python3 - "$DOE_CSV" "$OUT_CSV" "$SCRIPT_DIR/benchmark" "$CPU_ID" << 'EOF'
 import csv
 import datetime
@@ -205,7 +187,7 @@ with tempfile.TemporaryDirectory() as td:
 
             if idx % 100 == 0 or idx == total:
                 elapsed = time.monotonic() - t_start_all
-                print(f"  Progresso: {idx}/{total} ({100.0*idx/total:.1f}%) — {elapsed:.1f}s decorridos", flush=True)
+                print(f"  Progresso: {idx}/{total} ({100.0*idx/total:.1f}%) - {elapsed:.1f}s", flush=True)
 EOF
 
 {
@@ -215,4 +197,4 @@ EOF
   echo "uptime_fim: $(uptime)"
 } >> "$META_TXT"
 
-echo "[4/4] Concluido! Logs brutos gravados em: $OUT_CSV"
+echo "Fim. CSV salvo em $OUT_CSV"

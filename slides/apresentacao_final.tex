@@ -7,16 +7,16 @@
 \usepackage{graphicx}
 \usepackage{amsmath}
 
-% Tema oficial do Instituto de Informatica - UFRGS
+% Tema do Instituto de Informática - UFRGS
 \usetheme{Inf}
 
-% Caminhos das figuras (funciona em etapa3/slides/ e no Overleaf com graphics/ ao lado)
+% Diretórios das figuras
 \graphicspath{{../graphics/}{graphics/}}
 
 \title[TF Desempenho - Final]
       {Avaliação de Desempenho: Etapa Final}
 
-\subtitle{Impacto da Localidade de Cache e do Layout de Memória (AoS vs. SoA) em Estruturas Espaciais 2D em C++}
+\subtitle{Impacto da localidade de cache e do layout de memória (AoS vs. SoA) em estruturas espaciais 2D em C++}
 
 \author{Guilherme Martins Mulazzani}
 \institute{Instituto de Informática --- UFRGS}
@@ -29,15 +29,13 @@
   \tableofcontents
 \end{frame}
 
-% ======================================================================
-\section{Problema e Hipóteses}
-% ======================================================================
+\section{Problema e hipóteses}
 
-\begin{frame}{Motivação, Layout de Cache e Hipóteses}
+\begin{frame}{Motivação, layout de cache e hipóteses}
   \footnotesize
   \begin{itemize}
-    \item \textbf{Motores 2D a 60~FPS (16,67~ms/quadro):} consultas espaciais com dezenas de milhares de entidades exigem \textit{QuadTree}, \textit{BVH} ou \textit{Spatial Hash}, mas o \textit{Memory Wall} faz o layout de memória pesar tanto quanto o algoritmo.
-    \item \textbf{Técnica (Jain, Cap.~3):} \textbf{Medição direta} em hardware real (cache L1/L2, \textit{prefetcher} e AVX2 são difíceis de calibrar em simuladores; SimGrid foca sistemas distribuídos).
+    \item Motores 2D a 60~FPS têm 16,67~ms por quadro; com dezenas de milhares de entidades, consultas espaciais exigem \textit{QuadTree}, \textit{BVH} ou \textit{Spatial Hash}, mas o \textit{Memory Wall} dá ao layout de memória peso comparável ao do algoritmo.
+    \item Escolhemos medição direta em hardware real (Jain, Cap.~3): caches L1/L2, \textit{prefetcher} e AVX2 são difíceis de calibrar em simuladores, e o SimGrid é voltado a sistemas distribuídos.
   \end{itemize}
 
   \vspace{0.05cm}
@@ -47,154 +45,145 @@
   \vspace{0.02cm}
   \begin{exampleblock}{Hipóteses ($H_1, H_2, H_3$)}
     \scriptsize
-    \textbf{$H_1$:} SoA reduz a latência em todas as estruturas, crescendo após estourar L1d/L2. \;
-    \textbf{$H_2$:} Varreduras contíguas (\textit{Spatial Hash}/folhas da \textit{BVH}) ganham mais que árvores com ponteiros. \;
-    \textbf{$H_3$:} A melhora vem de menos faltas L1d e menos instruções/consulta (SIMD), tornando taxa~\% isolada enganosa.
+    $H_1$: SoA reduz a latência nas três estruturas, com ganho maior após exceder L1d e L2. \;
+    $H_2$: Varreduras contíguas (\textit{Spatial Hash} e folhas da \textit{BVH}) ganham mais do que árvores percorridas por ponteiros. \;
+    $H_3$: A aceleração vem de menos faltas na L1d e menos instruções por consulta via AVX2.
   \end{exampleblock}
 \end{frame}
 
-% ======================================================================
-\section{Metodologia, Ambiente e Projeto Experimental}
-% ======================================================================
+\section{Metodologia, ambiente e projeto experimental}
 
-\begin{frame}{Sistema Sob Teste, Ambiente Físico e Controle}
+\begin{frame}{Sistema sob teste, ambiente físico e controle}
   \footnotesize
   \begin{itemize}
-    \item \textbf{3 estruturas reais cruzadas nos 2 layouts (AoS 64~B e SoA)} com topologia idêntica (corrigindo o aninhamento da entrega parcial): \textbf{\textit{Spatial Hash}} (CSR $25 \times 25$), \textbf{\textit{BVH}} (árvore binária de AABBs iterativa, folhas $\le 32$) e \textbf{\textit{QuadTree}} (partição disjunta, \texttt{maxDepth = 16}).
-    \item \textbf{Validação \textit{Done Correctly}:} \texttt{validar\_corretude.sh} confere todas as 6 combinações contra \textbf{\textit{Brute-Force}} $\Rightarrow$ \textbf{100\% de concordância} em \texttt{matches}.
+    \item Três estruturas cruzadas em AoS (64~B/entidade) e SoA com a mesma topologia: \textit{Spatial Hash} (grade CSR $25 \times 25$), \textit{BVH} (árvore binária de AABBs iterativa, folhas $\le 32$) e \textit{QuadTree} (partição disjunta, \texttt{maxDepth = 16}).
+    \item O script \texttt{validar\_corretude.sh} confere todas as 6 combinações contra \textit{Brute-Force}, com 100\% de concordância em \texttt{matches} (\textit{Done Correctly}).
   \end{itemize}
 
   \vspace{0.1cm}
-  \begin{block}{Ambiente \textit{Bare-Metal} e Instrumentação Limpa}
+  \begin{block}{Ambiente \textit{bare-metal} e medição com \texttt{perf}}
     \scriptsize
     \begin{itemize}
-      \item \textbf{Plataforma:} Intel Core Ultra 9 185H (L1d 48~KB/P-core, L2 18~MiB, L3 24~MiB), 30~GiB RAM, Ubuntu Linux (Kernel \texttt{7.0.0}), \texttt{g++ 15.2.0} (\texttt{-O2 -std=c++17 -march=native}).
-      \item \textbf{Isolamento:} afinidade fixa no P-core~0 (\texttt{taskset -c 0}), \textit{governor} \texttt{performance} e Turbo desativado (\texttt{no\_turbo = 1}, clock fixo em \textbf{2.300~MHz} em 99,5\% das rodadas).
-      \item \textbf{\texttt{perf stat --delay=-1 --control=fifo}:} contadores \texttt{cpu\_core/*} ligados \textbf{apenas} no laço de consultas após \textit{warm-up} (\textbf{100\% ativos}, zero leituras zeradas) e separação de \texttt{build\_us} vs. \texttt{query\_lat\_us}.
+      \item Intel Core Ultra 9 185H (L1d 48~KB/P-core, L2 18~MiB, L3 24~MiB), 30~GiB RAM, Ubuntu Linux (Kernel \texttt{7.0.0}) e \texttt{g++ 15.2.0} (\texttt{-O2 -std=c++17 -march=native}).
+      \item Afinidade fixa no P-core~0 (\texttt{taskset -c 0}), \textit{governor} \texttt{performance} e Turbo desativado (\texttt{no\_turbo = 1}), mantendo o clock em \textbf{2.300~MHz} em 99,5\% das rodadas.
+      \item \texttt{perf stat --delay=-1 --control=fifo} ativa eventos \texttt{cpu\_core/*} apenas no laço de consultas após 500 consultas de \textit{warm-up} (100\% ativos), separando \texttt{build\_us} de \texttt{query\_lat\_us}.
     \end{itemize}
   \end{block}
 \end{frame}
 
-\begin{frame}{Projeto Experimental (DoE) e Diagnósticos i.i.d.}
+\begin{frame}{Projeto experimental (DoE) e diagnósticos i.i.d.}
   \footnotesize
-  Fluxo reprodutível: \textbf{1.~DoE em R} $\rightarrow$ \textbf{2.~Coleta \textit{tidy}} $\rightarrow$ \textbf{3.~Auditoria} $\rightarrow$ \textbf{4.~4-Plots no Caderno} $\rightarrow$ \textbf{5.~Análise e Modelos}.
-
-  \vspace{0.12cm}
-  \begin{block}{Fatorial Completo Cruzado $3 \times 2 \times 5$ (930 execuções aleatorizadas)}
+  \begin{block}{Fatorial completo cruzado $3 \times 2 \times 5$ (930 execuções aleatorizadas)}
     \scriptsize
     \begin{itemize}
-      \item \textbf{Fatores:} 3 Estruturas $\times$ 2 Layouts (AoS, SoA) $\times$ 5 Densidades ($1\text{k}, 3\text{k}, 10\text{k}, 30\text{k}, 100\text{k}$), distribuição uniforme, $R = 25$, ordem global aleatorizada e pareamento por semente (\textit{blocking}).
-      \item \textbf{Dimensionamento de réplicas:} estudo piloto de 300 rodadas (CV máx. \textbf{12,5\%}, mediana 2,05\%) pediu $n_{\max} = 24$ pela fórmula de Jain ($\pm 5\%$, IC~95\%); fixamos \textbf{$r = 31$} para atender à precisão e à regra $n > 30$ do \textit{Speedup-Test}.
+      \item Três estruturas $\times$ dois layouts (AoS, SoA) $\times$ cinco densidades ($1\text{k}, 3\text{k}, 10\text{k}, 30\text{k}, 100\text{k}$), distribuição uniforme, $R = 25$, ordem global aleatorizada e pareamento por semente (\textit{blocking}).
+      \item Um piloto de 300 execuções (CV máx. 12,5\%, mediana 2,05\%) pediu $n_{\max} = 24$ pela fórmula de Jain ($\pm 5\%$, IC~95\%); fixamos $r = 31$ para atender também à regra $n > 30$ do \textit{Speedup-Test}.
     \end{itemize}
   \end{block}
 
-  \vspace{0.12cm}
-  \begin{exampleblock}{Caderno Literário (\texttt{.Rmd} + \texttt{analise\_desempenho.R}) e 4-Plots NIST}
+  \vspace{0.14cm}
+  \begin{exampleblock}{Caderno R Markdown (\texttt{.Rmd} + \texttt{analise\_desempenho.R}) e 4-Plots NIST}
     \scriptsize
     \begin{itemize}
-      \item 4-Plots (Sequência, Lag-1, Histograma, QQ-plot) e resíduos mantidos \textbf{exclusivamente no caderno}: séries planas sem deriva e distribuições unimodais (piloto $r_{\text{lag 1}} = -0{,}10$, experimento $0{,}30$).
-      \item Leve cauda à direita típica de SO real $\Rightarrow$ combinamos Média/IC~95\%, Mediana/SIQR, \textit{blocking} pareado, \textit{Speedup-Test} e Média Geométrica (Fleming \& Wallace).
+      \item Os 4-Plots do NIST no caderno (sequência, Lag-1, histograma e QQ-plot) mostram séries estáveis sem deriva e distribuições unimodais ($r_{\text{lag 1}} = -0{,}10$ no piloto e $0{,}30$ no experimento).
+      \item Pela leve cauda à direita típica de SO real, combinamos média com IC~95\%, mediana com SIQR, \textit{blocking} pareado, \textit{Speedup-Test} e média geométrica (Fleming \& Wallace).
     \end{itemize}
   \end{exampleblock}
 \end{frame}
 
-% ======================================================================
-\section{Resultados Experimentais}
-% ======================================================================
+\section{Resultados experimentais}
 
-\begin{frame}{Escalabilidade Cruzada (AoS vs. SoA)}
+\begin{frame}{Escalabilidade cruzada (AoS vs. SoA)}
   \begin{center}
     \includegraphics[width=0.96\linewidth, height=0.63\textheight, keepaspectratio]{fig1_escalabilidade_layout.pdf}
   \end{center}
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item Escala linear a partir de $(0,0)$: SoA vence AoS nos \textbf{15 cenários} sem sobreposição de ICs; \textit{Spatial Hash} SoA cresce quase plano enquanto AoS dispara após $N = 10\text{k}$.
-    \item Em $N = 100\text{k}$ (a 2.300~MHz fixos), o \textit{Spatial Hash} cai de $1{,}942~\mu\text{s}$ (AoS) para \textbf{$0{,}340~\mu\text{s}$} (SoA).
+    \item O SoA vence o AoS nos 15 cenários sem sobreposição de ICs; o \textit{Spatial Hash} em SoA cresce quase plano enquanto as curvas AoS sobem mais rápido após $N = 10\text{k}$.
+    \item Em $N = 100\text{k}$ (2.300~MHz fixos), o \textit{Spatial Hash} cai de $1{,}942~\mu\text{s}$ no AoS para $\mathbf{0{,}340~\mu\text{s}}$ no SoA.
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Ganho Isolado do Layout (AoS $\rightarrow$ SoA)}
+\begin{frame}{Ganho de desempenho do layout SoA sobre AoS}
   \begin{center}
     \includegraphics[width=0.92\linewidth, height=0.62\textheight, keepaspectratio]{fig2_speedup_layout.pdf}
   \end{center}
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item \textbf{Speedup-Test (Touati et al.):} significativo em \textbf{15/15 cenários} (média e mediana, $\alpha = 0{,}05$; $P[\text{AoS} > \text{SoA}] = 1{,}00$ em 14/15).
-    \item \textbf{Média Geométrica (Fleming \& Wallace):} \textit{Spatial Hash} \textbf{$1{,}86\times$} (pico \textbf{$5{,}72\times$} em 100k), \textit{BVH} \textbf{$1{,}78\times$} ($2{,}30\times$) e \textit{QuadTree} \textbf{$1{,}52\times$} ($2{,}07\times$).
+    \item Pelo \textit{Speedup-Test} (Touati et al.), o ganho é significativo nos \textbf{15/15 cenários} na média e na mediana ($\alpha = 0{,}05$; $P[\text{AoS} > \text{SoA}] = 1{,}00$ em 14/15).
+    \item Média geométrica (Fleming \& Wallace): \textit{Spatial Hash} $\mathbf{1{,}86\times}$ (pico $\mathbf{5{,}72\times}$ em 100k), \textit{BVH} $1{,}78\times$ ($2{,}30\times$) e \textit{QuadTree} $1{,}52\times$ ($2{,}07\times$).
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Por que o SoA Vence? Evidência em Hardware (\texttt{perf})}
+\begin{frame}{Contadores de hardware (\texttt{perf}): cache L1d e instruções}
   \begin{center}
     \includegraphics[width=0.92\linewidth, height=0.63\textheight, keepaspectratio]{fig3_hardware_cache_ins.pdf}
   \end{center}
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item Em $N = 100\text{k}$, SoA reduz fortemente as \textbf{faltas L1d por consulta} ($61{,}0 \rightarrow 35{,}3$ no \textit{Spatial Hash}) e derruba \textbf{instruções/consulta em $5{,}3\times$} ($9.629 \rightarrow 1.816$) via AVX2.
-    \item \textbf{Armadilha do MPKI:} o MPKI de L1d \emph{sobe} no SoA ($6{,}3 \rightarrow 19{,}5$) só porque o denominador (instruções) encolheu; normalizar por consulta evita leitura errada (\textbf{$H_3$}).
+    \item Em $N = 100\text{k}$, o SoA reduz faltas L1d por consulta ($61{,}0$ para $35{,}3$ no \textit{Spatial Hash}) e corta instruções por consulta em $\mathbf{5{,}3\times}$ ($9.629$ para $1.816$) via AVX2.
+    \item O MPKI de L1d \emph{sobe} no SoA ($6{,}3$ para $19{,}5$) apenas porque o número de instruções caiu $5{,}3\times$; a métrica por consulta mostra a redução real de faltas ($H_3$).
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Orçamento de 60~FPS: Construção vs. Consultas ($N = 100\text{k}$)}
+\begin{frame}{Orçamento de 60~FPS: construção vs. consultas ($N = 100\text{k}$)}
   \begin{center}
     \includegraphics[width=0.95\linewidth, height=0.62\textheight, keepaspectratio]{fig4_build_vs_query.pdf}
   \end{center}
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item Pontos e segmentos com as 31 observações reais (sem barras \textit{dynamite}): apenas \textbf{\textit{Spatial Hash} SoA} (\textbf{3,24~ms}) e AoS (13,36~ms) cabem nos 16,67~ms a 2.300~MHz.
-    \item \textbf{\textit{QuadTree}} (17,65--26,39~ms) e \textbf{\textit{BVH}} (27,44--36,00~ms) estouram 60~FPS pelo custo de reconstrução do zero por quadro (até 26,11~ms na BVH AoS).
+    \item Apenas \textit{Spatial Hash} em SoA (\textbf{3,24~ms}) e em AoS (13,36~ms) cabem nos 16,67~ms a 2.300~MHz.
+    \item \textit{QuadTree} (17,65--26,39~ms) e \textit{BVH} (27,44--36,00~ms) excedem 60~FPS devido ao custo de reconstrução do zero por quadro (até 26,11~ms na BVH AoS).
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Modelagem Linear, ANOVA e Expoentes Empíricos}
+\begin{frame}{Modelagem linear, ANOVA e expoentes empíricos}
   \begin{center}
     \includegraphics[width=0.92\linewidth, height=0.58\textheight, keepaspectratio]{fig5_anova_variacao.pdf}
   \end{center}
   \vspace{-0.2cm}
   \begin{itemize}
     \footnotesize
-    \item \textbf{Layout (9,10\%)} quase empata com \textbf{Estrutura (9,86\%)}; somando interações, memória passa de 14\%, com erro residual de apenas \textbf{0,05\%} ($R^2_{\text{aj}} = 0{,}9995$ em \texttt{m4}).
-    \item \textbf{Expoente $k$ ($t \approx a N^k$):} cai de $0{,}605 \rightarrow \mathbf{0{,}248}$ no \textit{Spatial Hash}, $0{,}453 \rightarrow 0{,}397$ na \textit{BVH} e $0{,}596 \rightarrow 0{,}524$ na \textit{QuadTree}. Modelo \texttt{m3} ($R^2_{\text{aj}}=0{,}978$) prediz $0{,}277~\mu\text{s}$ em $50\text{k}$ para \textit{Spatial Hash} SoA (IC $[0{,}269; 0{,}286]$, IP $[0{,}213; 0{,}361]$).
+    \item Na ANOVA de $\log(\text{latência})$ (\texttt{m4}, $R^2_{\text{aj}} = 0{,}9995$), o layout (\textbf{9,10\%}) quase empata com a estrutura (9,86\%); com interações passa de 14\%, e os resíduos ficam em \textbf{0,05\%}.
+    \item O expoente empírico $k$ ($t \approx a N^k$) cai de $0{,}605$ para $\mathbf{0{,}248}$ no \textit{Spatial Hash}, de $0{,}453$ para $0{,}397$ na \textit{BVH} e de $0{,}596$ para $0{,}524$ na \textit{QuadTree}; \texttt{m3} prevê $0{,}277~\mu\text{s}$ em 50k para \textit{Spatial Hash} SoA.
   \end{itemize}
 \end{frame}
 
-% ======================================================================
-\section{Conclusões, Limitações e Uso de IA}
-% ======================================================================
+\section{Conclusões, limitações e uso de IA}
 
-\begin{frame}{Limitações e Recomendações Práticas}
-  \begin{alertblock}{Limitações e Trabalhos Futuros}
+\begin{frame}{Limitações e recomendações práticas}
+  \begin{alertblock}{Limitações e trabalhos futuros}
     \scriptsize
     \begin{itemize}
-      \item \textbf{SO desktop:} mesmo com \texttt{performance}, \texttt{no\_turbo=1} e P-core~0 fixo, interrupções de fundo geram leve assimetria (mas resíduo ANOVA ficou em 0,05\%).
-      \item \textbf{Escopo:} distribuição uniforme, \textit{single-thread} e reconstrução do zero; cenas agrupadas (\textit{clustered}), paralelismo, \textit{refit} da BVH e simulação microarquitetural (\texttt{gem5}) ficam para trabalhos futuros.
+      \item Em SO desktop, mesmo com \texttt{performance}, \texttt{no\_turbo=1} e P-core~0 fixo, interrupções de fundo causam leve assimetria (com resíduo ANOVA de 0,05\%).
+      \item Avaliamos distribuição uniforme, execução \textit{single-thread} e reconstrução do zero; cenas agrupadas, paralelismo, \textit{refit} de BVH e simulação (\texttt{gem5}) ficam para trabalhos futuros.
     \end{itemize}
   \end{alertblock}
 
   \vspace{0.12cm}
-  \begin{exampleblock}{Conclusões e Recomendações para Motores 2D ($H_1, H_2, H_3$ confirmadas)}
+  \begin{exampleblock}{Conclusões para motores 2D ($H_1, H_2, H_3$ confirmadas)}
     \scriptsize
     \begin{itemize}
-      \item \textbf{Cenas dinâmicas com objetos parecidos:} use \textbf{\textit{Spatial Hash} em SoA} ($0{,}340~\mu\text{s}$/consulta, \textit{build} de 1,54~ms e quadro de 3,24~ms em 100k).
-      \item \textbf{Mundo estático ou com \textit{refit}:} considere \textbf{\textit{BVH} em SoA} ($0{,}862~\mu\text{s}$/consulta), evitando reconstruir do zero por quadro.
-      \item \textbf{Regra prática:} otimize o layout dos dados quentes (\texttt{posX[]}, \texttt{posY[]}) antes de trocar a estrutura, garantindo ganhos médios de $1{,}52\times$ a $1{,}86\times$ (até $5{,}72\times$ em 100k).
+      \item Para cenas dinâmicas com entidades semelhantes, \textit{Spatial Hash} em SoA atingiu $0{,}340~\mu\text{s}$/consulta, \textit{build} de 1,54~ms e quadro total de 3,24~ms em 100k.
+      \item \textit{BVH} em SoA ($0{,}862~\mu\text{s}$/consulta) faz sentido quando o mundo é estático ou usa \textit{refit}, evitando reconstruir do zero a cada quadro.
+      \item Nos testes, separar os campos quentes (\texttt{posX[]}, \texttt{posY[]}) rendeu $1{,}52\times$ a $1{,}86\times$ na média geométrica (até $5{,}72\times$ em 100k) sem trocar a estrutura.
     \end{itemize}
   \end{exampleblock}
 \end{frame}
 
-\begin{frame}{Transparência no Uso de Ferramentas de IA (Seção 5.3)}
+\begin{frame}{Uso de ferramentas de IA no projeto}
   \footnotesize
   \begin{enumerate}
-    \item \textbf{Agentes:} \textit{Gemini Notebook} (Etapa~2) e \textit{Antigravity CLI} / Gemini (Etapa~3).
-    \item \textbf{Condições de uso:} supervisionado passo a passo; todas as decisões de escopo ($3 \times 2 \times 5$, \texttt{perf stat}, $r=31$, gráficos lineares a partir do zero) foram aprovadas antes de cada mudança.
-    \item \textbf{Dados fornecidos:} materiais de INF01146, anotações de aula (4-Plots), código/dados da Etapa~2 e CSVs brutos da Etapa~3.
-    \item \textbf{Fluxo e critérios:} pedido pontual $\rightarrow$ revisão crítica $\rightarrow$ teste local. Rejeitamos resultados não rastreáveis da Etapa~2, um experimento extra fora do escopo inicial, escalas log e gráficos de barras, ajustando tudo para escala linear a partir de $(0,0)$.
-    \item \textbf{Validação humana:} compilação local, teste contra \textit{Brute-Force}, 1.230 execuções \textit{bare-metal}, execução do script \texttt{analise\_desempenho.R} e conferência de cada número frente aos CSVs.
-    \item \textbf{Escopo assistido:} auditoria, refatoração C++/R/Bash, caderno R Markdown e formatação LaTeX (artigo ACM e slides Beamer).
+    \item Agentes: \textit{Gemini Notebook} (Etapa~2) e \textit{Antigravity CLI} / Gemini (Etapa~3).
+    \item Condições de uso: supervisionado etapa por etapa; todas as decisões de escopo ($3 \times 2 \times 5$, \texttt{perf stat}, $r=31$, gráficos lineares a partir do zero) foram aprovadas antes de cada mudança.
+    \item Dados fornecidos: materiais de INF01146, anotações de aula (4-Plots), código e dados da Etapa~2 e CSVs brutos da Etapa~3.
+    \item Fluxo e critérios: solicitação pontual, revisão crítica e teste local; descartei resultados não rastreáveis da Etapa~2, um experimento fora do escopo inicial, escalas log e gráficos de barras.
+    \item Validação humana: compilação local, teste contra \textit{Brute-Force}, 1.230 execuções \textit{bare-metal}, execução do script \texttt{analise\_desempenho.R} e conferência dos números nos CSVs.
+    \item Escopo assistido: revisão do código da Etapa~2, refatoração C++/R/Bash, caderno R Markdown e formatação LaTeX (artigo ACM e slides).
   \end{enumerate}
 \end{frame}
 

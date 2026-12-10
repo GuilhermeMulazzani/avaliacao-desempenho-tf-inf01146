@@ -1,19 +1,11 @@
 #!/usr/bin/env Rscript
-# ==============================================================================
-# UFRGS - INF01146: Avaliacao de Desempenho de Sistemas Computacionais
-# Passo 1 do Fluxo Experimental: Projeto Experimental (DoE) -> CSV Randomizado
+# INF01146 - Gera os projetos experimentais fatoriais (piloto e principal) em CSV.
 # Autor: Guilherme Martins Mulazzani
-#
-# Gera projetos fatoriais completos cruzados, balanceados e aleatorizados:
-#   1. Piloto       : 3 x 2 x 5 x 10 = 300 execucoes (para dimensionar n replicacoes)
-#   2. Experimento  : 3 x 2 x 5 x 31 = 930 execucoes (Escalabilidade & Layout AoS vs SoA)
-# ==============================================================================
 
 suppressPackageStartupMessages({
   library(tidyverse)
 })
 
-# Localiza a pasta etapa3/doe 
 args_all <- commandArgs(trailingOnly = FALSE)
 file_arg <- grep("^--file=", args_all, value = TRUE)
 script_dir <- if (length(file_arg) > 0) dirname(normalizePath(sub("^--file=", "", file_arg))) else getwd()
@@ -42,7 +34,7 @@ gerar_projeto <- function(estruturas, layouts, densidades, dists, raios,
       passes        = if (is.null(passes_map)) 3L else as.integer(passes_map[as.character(densidade)])
     )
 
-  # Aleatorizacao global completa (previne vies temporal / deriva termica)
+  # Embaralha a ordem global de execucao
   grid_rand <- grid %>%
     slice_sample(prop = 1) %>%
     mutate(ordem_execucao = row_number()) %>%
@@ -54,7 +46,6 @@ gerar_projeto <- function(estruturas, layouts, densidades, dists, raios,
 
 passes_padrao <- c("1000" = 25L, "3000" = 15L, "10000" = 8L, "30000" = 4L, "100000" = 2L)
 
-# Projeto Piloto (r = 10 replicacoes)
 piloto <- gerar_projeto(
   estruturas  = c("quadtree", "bvh", "spatial_hash"),
   layouts     = c("aos", "soa"),
@@ -67,7 +58,7 @@ piloto <- gerar_projeto(
 )
 write_csv(piloto, file.path(doe_dir, "projeto_piloto.csv"))
 
-# Projeto Experimental — Fatorial Completo Cruzado 3 x 2 x 5 (r = 31 replicacoes -> n > 30 p/ Speedup-Test)
+# Experimento principal: fatorial 3x2x5 com r = 31 (n > 30 para o Speedup-Test)
 experimento <- gerar_projeto(
   estruturas  = c("quadtree", "bvh", "spatial_hash"),
   layouts     = c("aos", "soa"),
@@ -80,6 +71,5 @@ experimento <- gerar_projeto(
 )
 write_csv(experimento, file.path(doe_dir, "projeto_experimental.csv"))
 
-cat(sprintf("[OK] Projetos experimentais randomizados salvos em %s:\n", doe_dir))
-cat(sprintf("  - projeto_piloto.csv       : %d execucoes (3 x 2 x 5 x 10)\n", nrow(piloto)))
-cat(sprintf("  - projeto_experimental.csv : %d execucoes (3 x 2 x 5 x 31)\n", nrow(experimento)))
+cat(sprintf("Salvos em %s: projeto_piloto.csv (%d linhas) e projeto_experimental.csv (%d linhas)\n",
+            doe_dir, nrow(piloto), nrow(experimento)))
