@@ -2,7 +2,8 @@
 
 Aluno: Guilherme Martins Mulazzani  
 Professor: Lucas Mello Schnorr  
-Instituição: Instituto de Informática, UFRGS
+Instituição: Instituto de Informática, UFRGS  
+Repositório Git (histórico completo): https://github.com/GuilhermeMulazzani/avaliacao-desempenho-tf-inf01146
 
 ## Visão geral
 
