@@ -13,12 +13,15 @@
 \addto\captionsbrazilian{%
   \renewcommand\keywordsname{Palavras-chave}%
 }
-\captionsetup[figure]{name={Figura}}
+\captionsetup[figure]{name={Figura}, skip=5pt}
 
 % Diretórios das figuras
 \graphicspath{{../graphics/}{graphics/}}
 
 \usepackage{indentfirst}
+\raggedbottom
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
 
 \begin{document}
 
@@ -147,7 +150,7 @@ A Figura~\ref{fig:fig1} compara AoS e SoA dentro de cada estrutura em escala lin
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.96\linewidth]{fig1_escalabilidade_layout.pdf}
+  \includegraphics[width=0.96\linewidth, trim=0 8pt 0 2pt, clip]{fig1_escalabilidade_layout.pdf}
   \caption{Latência média de consulta ($\mu\text{s}$, escala linear a partir de $(0, 0)$) comparando AoS e SoA dentro de cada estrutura espacial ($n = 31$ réplicas por tratamento, distribuição uniforme, $R = 25$).}
   \Description{Três gráficos de linhas lado a lado para Spatial Hash, BVH e QuadTree, cada um com eixo vertical idêntico de 0 a 2,5 microssegundos e eixo horizontal de 0 a 100k entidades. Em todos os painéis, a curva sólida azul (SoA) permanece abaixo da curva tracejada laranja (AoS), com maior abertura em N = 100k.}
   \label{fig:fig1}
@@ -157,7 +160,7 @@ Para isolar o ganho puro de layout sem ruído de cena, aplicamos \textit{blockin
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.88\linewidth]{fig2_speedup_layout.pdf}
+  \includegraphics[width=0.88\linewidth, trim=0 8pt 0 2pt, clip]{fig2_speedup_layout.pdf}
   \caption{Speedup pareado isolado do layout (AoS $\rightarrow$ SoA) por estrutura e densidade em escala linear com origem em $(0, 0)$ e IC 95\%. A linha pontilhada marca ausência de ganho ($1{,}0\times$).}
   \Description{Gráfico de linhas mostrando o speedup pareado de SoA sobre AoS de 0x a 6x em função da densidade N de 0 a 100k para as três estruturas. O Spatial Hash atinge 5,72x em 100k (média geométrica 1,86x), a BVH atinge 2,30x (MG 1,78x) e a QuadTree atinge 2,07x (MG 1,52x).}
   \label{fig:fig2}
@@ -194,7 +197,7 @@ Os contadores de hardware da Figura~\ref{fig:fig3} explicam a aceleração do So
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.94\linewidth]{fig3_hardware_cache_ins.pdf}
+  \includegraphics[width=0.94\linewidth, trim=0 12pt 0 6pt, clip]{fig3_hardware_cache_ins.pdf}
   \caption{Evidência microarquitetural via \texttt{perf stat} em escala linear a partir de $(0, 0)$: faltas absolutas na cache L1d por consulta (acima) e instruções executadas por consulta (abaixo).}
   \Description{Dois painéis empilhados comparando AoS e SoA nas três estruturas em função de N, com eixo vertical em todos os subgráficos. O painel superior mostra faltas na cache L1d por consulta e o inferior mostra instruções por consulta; ambos caem de forma acentuada no layout SoA em todas as estruturas.}
   \label{fig:fig3}
@@ -206,7 +209,7 @@ Separando o tempo de reconstrução em cenas dinâmicas (Figura~\ref{fig:fig4} e
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.90\linewidth]{fig4_build_vs_query.pdf}
+  \includegraphics[width=0.84\linewidth, trim=0 8pt 0 3pt, clip]{fig4_build_vs_query.pdf}
   \caption{Decomposição de um quadro completo em $N = 100.000$ (etapa de \textit{build} e total com 5.000 consultas, com as 31 observações brutas e IC 95\%) frente ao orçamento de 60~FPS (16,67~ms).}
   \Description{Gráfico de pontos e segmentos horizontais para as seis combinações em N = 100.000, com linha vertical tracejada em 16,67 ms. Apenas Spatial Hash SoA (3,24 ms) e Spatial Hash AoS (13,36 ms) ficam abaixo do limite de 60 FPS; QuadTree e BVH ultrapassam o teto entre 17,65 ms e 36,00 ms.}
   \label{fig:fig4}
@@ -218,7 +221,7 @@ Ajustamos quatro modelos lineares aninhados sobre $\log(\text{latência})$ (tabe
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.88\linewidth]{fig5_anova_variacao.pdf}
+  \includegraphics[width=0.82\linewidth, trim=0 3pt 0 2pt, clip]{fig5_anova_variacao.pdf}
   \caption{Alocação percentual da variação (ANOVA sobre $\log(\text{latência})$) pelo modelo fatorial completo $3 \times 2 \times 5$.}
   \Description{Gráfico de pontos de Cleveland ordenando os termos da ANOVA de log(latência): Densidade 74,26\%, Estrutura Espacial 9,86\%, Layout 9,10\%, Interação Layout x N 3,11\%, Interação Tripla 1,77\%, Estrutura x N 1,62\%, Estrutura x Layout 0,24\% e Resíduos 0,05\%.}
   \label{fig:fig5}
