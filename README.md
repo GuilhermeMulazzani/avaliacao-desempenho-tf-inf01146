@@ -1,4 +1,4 @@
-# INF01146: Avaliação de Desempenho de Sistemas Computacionais (Etapa 3)
+# INF01146: Avaliação de Desempenho de Sistemas Computacionais
 
 Aluno: Guilherme Martins Mulazzani  
 Professor: Lucas Mello Schnorr  

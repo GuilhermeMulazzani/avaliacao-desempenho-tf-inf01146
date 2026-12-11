@@ -572,39 +572,43 @@ Os gráficos desta seção são exportados em PDF vetorial e PNG (600 DPI) para 
 
 ## Figura 1: escalabilidade cruzada (`AoS` vs. `SoA` dentro de cada estrutura)
 
-```{r fig1-escalabilidade, fig.width=8.4, fig.height=4.0}
+```{r fig1-escalabilidade, fig.width=8.8, fig.height=3.9}
+lbl_f1_100k <- res_exp %>%
+  filter(densidade == 100000) %>%
+  mutate(lbl = gsub("\\.", ",", sprintf("%.2f", lat_mean)))
+
 p_fig1 <- ggplot() +
-  geom_jitter(
-    data = df_exp,
-    aes(x = densidade, y = query_lat_us, color = layout, shape = layout),
-    width = 900, height = 0, alpha = 0.22, size = 1.1
-  ) +
   geom_line(
     data = res_exp,
     aes(x = densidade, y = lat_mean, color = layout, linetype = layout),
-    linewidth = 0.9
+    linewidth = 0.95
   ) +
   geom_errorbar(
     data = res_exp,
     aes(x = densidade, ymin = pmax(0, lat_mean - lat_ci95), ymax = lat_mean + lat_ci95, color = layout),
-    width = 3200, linewidth = 0.6
+    width = 3400, linewidth = 0.65
   ) +
   geom_point(
     data = res_exp,
     aes(x = densidade, y = lat_mean, color = layout, shape = layout),
-    size = 2.5
+    size = 2.6
   ) +
-  facet_wrap(~ estrutura, nrow = 1) +
+  geom_text(
+    data = lbl_f1_100k,
+    aes(x = densidade, y = lat_mean, label = lbl, color = layout),
+    vjust = -0.95, hjust = 0.85, size = 2.85, fontface = "bold", show.legend = FALSE
+  ) +
+  facet_wrap(~ estrutura, nrow = 1, axes = "all_y", axis.labels = "all_y") +
   scale_x_continuous(
-    limits = c(0, 105000),
+    limits = c(0, 108000),
     breaks = c(0, 25000, 50000, 75000, 100000),
     labels = c("0", "25k", "50k", "75k", "100k"),
-    expand = expansion(mult = c(0.02, 0.03))
+    expand = expansion(mult = c(0.02, 0.04))
   ) +
   scale_y_continuous(
-    limits = c(0, NA),
-    breaks = seq(0, 3.0, by = 0.5),
-    expand = expansion(mult = c(0, 0.08)),
+    limits = c(0, 2.9),
+    breaks = seq(0, 2.5, by = 0.5),
+    expand = expansion(mult = c(0, 0.04)),
     labels = label_number(accuracy = 0.1, decimal.mark = ",")
   ) +
   scale_color_manual(values = paleta_layout) +
@@ -612,16 +616,17 @@ p_fig1 <- ggplot() +
   scale_linetype_manual(values = c("AoS" = "dashed", "SoA" = "solid")) +
   labs(
     title    = "Latência média de consulta por estrutura e layout (n = 31, IC 95%)",
-    x        = "Densidade de Entidades (N)",
-    y        = expression(paste("Latência média por consulta (", mu, "s)")),
+    x        = "Quantidade de entidades (N)",
+    y        = expression(paste("Tempo por consulta (", mu, "s)")),
     color    = "Layout:",
     shape    = "Layout:",
     linetype = "Layout:"
   ) +
-  theme_artigo(9.5)
+  theme_artigo(9.5) +
+  theme(panel.spacing.x = unit(0.9, "lines"))
 
 print(p_fig1)
-salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.4, height = 3.8)
+salvar_fig(p_fig1, "fig1_escalabilidade_layout", width = 8.8, height = 3.9)
 ```
 
 ## Figura 2: speedup pareado do layout (`AoS / SoA` com IC 95%)
@@ -680,7 +685,7 @@ p3_l1 <- ggplot(res_exp, aes(x = densidade, y = l1m_q_mean, color = layout, shap
   geom_errorbar(aes(ymin = pmax(0, l1m_q_mean - l1m_q_ci95), ymax = l1m_q_mean + l1m_q_ci95),
                 width = 3200, linewidth = 0.55) +
   geom_point(size = 2.3) +
-  facet_wrap(~ estrutura, nrow = 1) +
+  facet_wrap(~ estrutura, nrow = 1, axes = "all_y", axis.labels = "all_y") +
   scale_x_continuous(
     limits = c(0, 105000),
     breaks = c(0, 50000, 100000),
@@ -701,12 +706,13 @@ p3_l1 <- ggplot(res_exp, aes(x = densidade, y = l1m_q_mean, color = layout, shap
     y     = "L1d misses / consulta",
     color = "Layout:", shape = "Layout:", linetype = "Layout:"
   ) +
-  theme_artigo(9.5)
+  theme_artigo(9.5) +
+  theme(panel.spacing.x = unit(0.9, "lines"))
 
 p3_ins <- ggplot(res_exp, aes(x = densidade, y = ins_q_mean, color = layout, shape = layout, linetype = layout)) +
   geom_line(linewidth = 0.85) +
   geom_point(size = 2.3) +
-  facet_wrap(~ estrutura, nrow = 1) +
+  facet_wrap(~ estrutura, nrow = 1, axes = "all_y", axis.labels = "all_y") +
   scale_x_continuous(
     limits = c(0, 105000),
     breaks = c(0, 50000, 100000),
@@ -727,12 +733,13 @@ p3_ins <- ggplot(res_exp, aes(x = densidade, y = ins_q_mean, color = layout, sha
     y     = "Instruções / consulta",
     color = "Layout:", shape = "Layout:", linetype = "Layout:"
   ) +
-  theme_artigo(9.5)
+  theme_artigo(9.5) +
+  theme(panel.spacing.x = unit(0.9, "lines"))
 
 p_fig3 <- (p3_l1 + theme(legend.position = "none")) / (p3_ins + theme(legend.position = "bottom"))
 
 print(p_fig3)
-salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.4, height = 5.4)
+salvar_fig(p_fig3, "fig3_hardware_cache_ins", width = 8.8, height = 5.4)
 ```
 
 ## Figura 4: orçamento de 60 FPS (16,67 ms) entre Build e 5.000 consultas em $N = 100.000$
