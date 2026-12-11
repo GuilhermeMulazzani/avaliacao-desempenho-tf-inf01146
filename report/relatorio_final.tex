@@ -1,7 +1,9 @@
 %% Relatório Final - INF01146 (Avaliação de Desempenho de Sistemas Computacionais)
 %% Baseado no ACM Primary Article Template v2.14 (sample-acmsmall.tex)
-\documentclass[acmsmall, nonacm, language=brazilian]{acmart}
+\documentclass[acmsmall, nonacm]{acmart}
 
+\usepackage[brazilian]{babel}
+\usepackage{array}
 \usepackage{multirow}
 
 \settopmatter{printacmref=true}
@@ -95,7 +97,7 @@ Para a Etapa~3, reescrevemos o \textit{benchmark} de modo a cruzar as três estr
   \item \textit{QuadTree} com partição disjunta: árvore quaternária dinâmica (\texttt{maxCap = 32}, \texttt{maxDepth = 16}) com divisão disjunta ($x < x_{\text{mid}}$ contra $x \ge x_{\text{mid}}$), o que elimina duplicatas nas fronteiras. Na versão SoA, cada folha guarda vetores contíguos próprios de coordenadas (\texttt{px[]}, \texttt{py[]}).
 \end{enumerate}
 
-Antes de qualquer coleta de desempenho, um script automatizado (\texttt{code/validar\_corretude.sh}) compara a soma total de pares encontrados (\texttt{matches}) de todas as seis combinações (3 estruturas $\times$ 2 layouts) contra um oráculo \textit{Brute-Force} $O(N^2)$. O binário só foi aceito após 100\% de concordância exata, condição necessária para o desfecho \textit{Done Correctly} \cite{jain1991art}.
+Antes de qualquer coleta de desempenho, um script automatizado (\path{code/validar_corretude.sh}) compara a soma total de pares encontrados (\texttt{matches}) de todas as seis combinações (3 estruturas $\times$ 2 layouts) contra um oráculo \textit{Brute-Force} $O(N^2)$. O binário só foi aceito após 100\% de concordância exata, condição necessária para o desfecho \textit{Done Correctly} \cite{jain1991art}.
 
 \subsection{Escolha da técnica, ambiente físico e controle de ruído}
 
@@ -105,7 +107,7 @@ Pelos critérios de seleção de Jain \cite{jain1991art}, escolhemos medição d
   \caption{Especificação da plataforma física e das ferramentas utilizadas nos experimentos.}
   \label{tab:ambiente}
   \small
-  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{9.3cm}@{}}
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{9.0cm}@{}}
     \toprule
     Componente & Configuração observada \\
     \midrule
@@ -128,7 +130,7 @@ Para evitar flutuações de frequência durante a coleta \cite{pinto2020boas}, f
 \section{Projeto experimental e fluxo de análise}
 \label{sec:doe}
 
-O fluxo de trabalho teve cinco etapas reprodutíveis \cite{peng2011reproducible, knuth1984literate, wickham2014tidy}: geração do projeto experimental em R (\texttt{code/gerar\_doe.R}), execução controlada com saída em CSV \textit{tidy} (\texttt{code/executar\_experimentos.sh}), verificação de integridade das séries brutas, diagnósticos gráficos i.i.d. em caderno de laboratório (\texttt{notebook/caderno\_laboratorio.Rmd}) e inferência estatística com modelagem linear.
+O fluxo de trabalho teve cinco etapas reprodutíveis \cite{peng2011reproducible, knuth1984literate, wickham2014tidy}: geração do projeto experimental em R (\path{code/gerar_doe.R}), execução controlada com saída em CSV \textit{tidy} (\path{code/executar_experimentos.sh}), verificação de integridade das séries brutas, diagnósticos gráficos i.i.d. em caderno de laboratório (\path{notebook/caderno_laboratorio.Rmd}) e inferência estatística com modelagem linear.
 
 Primeiro, rodamos um estudo piloto fatorial completo cruzado ($3 \times 2 \times 5 \times 10 = 300$ execuções aleatorizadas) para estimar a variabilidade real do ambiente. O maior coeficiente de variação no piloto foi de 12,50\% (mediana de 2,05\%). Aplicando a fórmula de dimensionamento amostral de Jain \cite{jain1991art} para precisão relativa de $\pm 5\%$ com 95\% de confiança, o cenário mais ruidoso exigiu $n = 24$ réplicas (mediana $n = 1$, percentil 90 igual a 3,2). Por isso, adotamos $r = 31$ réplicas no experimento fatorial, o que satisfaz a precisão alvo e o requisito $n > 30$ do protocolo \textit{Speedup-Test} \cite{touati2013speedup} quando há desvios da normalidade.
 
@@ -136,7 +138,7 @@ Com o tamanho amostral definido, executamos o experimento fatorial completo cruz
 
 Na checagem automática das 1.230 execuções totais (300 do piloto e 930 do experimento fatorial), 100\% das medições do \texttt{perf stat} ficaram ativas sem multiplexação, não houve contador zerado de instruções ou faltas L1d e ocorreram zero divergências de \texttt{matches} entre as três estruturas dentro de cada layout. Em uma única instância de $N = 100\text{k}$ (\texttt{replicacao = 11}), houve diferença de 1 par exatamente sobre a fronteira circular ($1.921.846$ no AoS contra $1.921.848$ no SoA em duas passagens, ou $0{,}0001\%$), idêntica nas três estruturas devido ao arredondamento FMA das instruções AVX2 no laço SoA.
 
-Antes de calcular intervalos de confiança ou ajustar modelos, verificamos a hipótese de observações independentes e identicamente distribuídas (i.i.d.) com os gráficos 4-Plot do NIST (sequência temporal, defasagem Lag-1, histograma e QQ-plot normal) aplicados aos resíduos padronizados na ordem cronológica de execução. Esses gráficos de diagnóstico e os quatro gráficos de resíduos dos modelos lineares estão documentados no caderno de laboratório (\texttt{notebook/caderno\_laboratorio.html}). As séries permaneceram planas sem deriva térmica, os histogramas mostraram distribuições unimodais (sem a bimodalidade da Etapa~2) com leve cauda positiva à direita, e a autocorrelação Lag-1 ficou em $r = -0{,}100$ no piloto e $r = 0{,}296$ no experimento (reflexo de pequenas variações de fundo do sistema operacional durante a janela contínua de execução). Essa leve assimetria reforçou a decisão de acompanhar as médias com medianas, intervalos semi-interquartis (SIQR) e testes não-paramétricos.
+Antes de calcular intervalos de confiança ou ajustar modelos, verificamos a hipótese de observações independentes e identicamente distribuídas (i.i.d.) com os gráficos 4-Plot do NIST (sequência temporal, defasagem Lag-1, histograma e QQ-plot normal) aplicados aos resíduos padronizados na ordem cronológica de execução. Esses gráficos de diagnóstico e os quatro gráficos de resíduos dos modelos lineares estão documentados no caderno de laboratório (\path{notebook/caderno_laboratorio.html}). As séries permaneceram planas sem deriva térmica, os histogramas mostraram distribuições unimodais (sem a bimodalidade da Etapa~2) com leve cauda positiva à direita, e a autocorrelação Lag-1 ficou em $r = -0{,}100$ no piloto e $r = 0{,}296$ no experimento (reflexo de pequenas variações de fundo do sistema operacional durante a janela contínua de execução). Essa leve assimetria reforçou a decisão de acompanhar as médias com medianas, intervalos semi-interquartis (SIQR) e testes não-paramétricos.
 
 \section{Resultados experimentais}
 \label{sec:resultados}
@@ -286,13 +288,13 @@ Seguindo a Seção~5.3 do enunciado do trabalho, registro abaixo como ferramenta
   \item Condições de uso: trabalhei de forma supervisionada, etapa por etapa. Defini e aprovei previamente cada decisão de escopo: migrar da matriz $3 \times 2 \times 3$ para o fatorial cruzado $3 \times 2 \times 5$, manter \texttt{perf stat}, adotar $r = 31$, descartar um experimento extra com cenas agrupadas para preservar o foco da proposta inicial e usar escalas lineares saindo do zero nos gráficos.
   \item Dados fornecidos aos agentes: materiais didáticos da disciplina INF01146, anotações de aula sobre o fluxo experimental e os 4-Plots, código e resultados brutos da entrega da Etapa~2, e os arquivos CSV e metadados coletados na Etapa~3.
   \item Metodologia e critérios de aceitação ou rejeição: o trabalho seguiu ciclos de solicitação pontual, inspeção do código ou texto proposto, teste local e ajuste, tendo como critério principal a consistência verificável entre código, dados e texto. Essa revisão expôs as falhas da Etapa~2 (BVH linear, erro de borda na \textit{QuadTree}, falta de aleatorização e divergências na tabela preenchida manualmente), cujos resultados foram descartados. Também corrigi saídas com problemas gráficos (legenda duplicada, título cortado, escalas logarítmicas e gráficos de barras com barra de erro em versões iniciais, trocados por escalas lineares a partir de $(0, 0)$ e gráficos de pontos e segmentos) e trechos de redação imprecisa.
-  \item Verificação e validação humana: compilei e testei o código C++ na minha máquina física contra o oráculo \textit{Brute-Force}; executei localmente as 1.230 rodadas em \textit{bare-metal}; rodei o caderno R Markdown e o script \texttt{code/analise\_desempenho.R} diretamente sobre os CSVs brutos; e conferi cada número citado neste artigo e nos slides frente às tabelas em \texttt{data/processed/}.
-  \item Itens produzidos com auxílio da IA: as ferramentas auxiliaram na revisão da Etapa~2, na refatoração do \textit{benchmark} C++ (\texttt{code/benchmark.cpp}) e dos scripts de DoE, coleta e análise (\texttt{gerar\_doe.R}, \texttt{executar\_experimentos.sh}, \texttt{analise\_desempenho.R}), na organização do caderno R Markdown (\texttt{notebook/caderno\_laboratorio.Rmd}) e na formatação em LaTeX deste relatório e dos slides Beamer. A definição do problema, a execução experimental, a verificação dos resultados e a responsabilidade pelo conteúdo final são minhas.
+  \item Verificação e validação humana: compilei e testei o código C++ na minha máquina física contra o oráculo \textit{Brute-Force}; executei localmente as 1.230 rodadas em \textit{bare-metal}; rodei o caderno R Markdown e o script \path{code/analise_desempenho.R} diretamente sobre os CSVs brutos; e conferi cada número citado neste artigo e nos slides frente às tabelas em \path{data/processed/}.
+  \item Itens produzidos com auxílio da IA: as ferramentas auxiliaram na revisão da Etapa~2, na refatoração do \textit{benchmark} C++ (\path{code/benchmark.cpp}) e dos scripts de DoE, coleta e análise (\path{gerar_doe.R}, \path{executar_experimentos.sh}, \path{analise_desempenho.R}), na organização do caderno R Markdown (\path{notebook/caderno_laboratorio.Rmd}) e na formatação em LaTeX deste relatório e dos slides Beamer. A definição do problema, a execução experimental, a verificação dos resultados e a responsabilidade pelo conteúdo final são minhas.
 \end{enumerate}
 
 \subsection{Artefatos e reprodutibilidade}
 
-Todo o projeto está versionado em Git no diretório entregue (\texttt{etapa3/}), com o código-fonte (\texttt{code/}), os projetos experimentais (\texttt{doe/}), os logs brutos e metadados automáticos (\texttt{data/}), o caderno em R Markdown e sua versão HTML (\texttt{notebook/caderno\_laboratorio.Rmd} e \texttt{.html}), as figuras vetoriais (\texttt{graphics/}), este relatório (\texttt{report/}) e os slides (\texttt{slides/}). O passo a passo para recompilar, validar corretude, repetir as coletas e regenerar figuras e tabelas está em \texttt{README.md}.
+Todo o projeto está versionado em Git no diretório entregue (\path{etapa3/}), com o código-fonte (\path{code/}), os projetos experimentais (\path{doe/}), os logs brutos e metadados automáticos (\path{data/}), o caderno em R Markdown e sua versão HTML (\path{notebook/caderno_laboratorio.Rmd} e \texttt{.html}), as figuras vetoriais (\path{graphics/}), este relatório (\path{report/}) e os slides (\path{slides/}). O passo a passo para recompilar, validar corretude, repetir as coletas e regenerar figuras e tabelas está em \path{README.md}.
 
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{referencias}
